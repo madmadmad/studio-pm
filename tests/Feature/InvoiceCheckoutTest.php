@@ -39,6 +39,10 @@ class InvoiceCheckoutTest extends TestCase
         $this->assertTrue($invoice->allowsCardPayment());
         $this->assertFalse($this->makeInvoice('sent', surcharge: false)->allowsCardPayment(), 'only surcharged invoices');
 
+        $invoice->update(['collecting_in_bonsai' => true]);
+        $this->assertFalse($invoice->allowsCardPayment(), 'the client pays it in Bonsai');
+        $invoice->update(['collecting_in_bonsai' => false]);
+
         config(['services.stripe.secret' => null]);
         $this->app['env'] = 'testing';
         $this->assertFalse($invoice->allowsCardPayment(), 'no key, no card');

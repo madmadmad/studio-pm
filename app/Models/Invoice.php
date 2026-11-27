@@ -408,7 +408,9 @@ class Invoice extends Model
     // always available regardless of this flag.
     public function allowsCardPayment(): bool
     {
-        return (bool) $this->surcharge && StripeStatus::canTakePayments();
+        // Not while Bonsai collects it: its client pays there, and a card
+        // payment here too would be paid twice.
+        return (bool) $this->surcharge && ! $this->collecting_in_bonsai && StripeStatus::canTakePayments();
     }
 
     // Shared by the manual "Record payment" action and the Stripe webhook,
