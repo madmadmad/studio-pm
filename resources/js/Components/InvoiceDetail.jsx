@@ -157,6 +157,13 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
         onChange();
     }
 
+    async function collectHere() {
+        if (!confirm('Collect this invoice here instead of in Bonsai? The app\'s reminders will start for it, so stop Bonsai\'s reminders first.')) return;
+        const updated = await api.post(`/api/invoices/${invoice.id}/collect-here`);
+        setInvoice((current) => ({ ...current, ...updated }));
+        onChange();
+    }
+
     async function cancelScheduledSend(send) {
         const updated = await api.post(`/api/invoices/${invoice.id}/sends/${send.id}/cancel`);
         setInvoice((current) => ({ ...current, invoice_sends: current.invoice_sends.map((s) => (s.id === updated.id ? updated : s)) }));
@@ -586,7 +593,18 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                     </div>
                 )}
 
-                {invoice.status !== 'draft' && invoice.status !== 'paid' && (
+                {/* Unpaid when it came over from Bonsai: the client pays it
+                    there, and Bonsai's reminders chase it, not the app's. */}
+                {invoice.status === 'sent' && invoice.collecting_in_bonsai && (
+                    <InvoiceSection bare={bare} title="Collecting in Bonsai">
+                        <p className="detail-list__item">
+                            The client has Bonsai's invoice and pays it there, so the app sends no reminders. When it's paid, record the payment here.
+                        </p>
+                        {!readOnly && <Button variant="link-accent" onClick={collectHere}>Collect here instead</Button>}
+                    </InvoiceSection>
+                )}
+
+                {invoice.status !== 'draft' && invoice.status !== 'paid' && !invoice.collecting_in_bonsai && (
                     <InvoiceSection bare={bare} title="Reminders">
                         <ul className="detail-list">
                             {reminderRows(invoice).map((row) => (

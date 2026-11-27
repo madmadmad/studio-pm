@@ -55,11 +55,11 @@ class InvoiceDueDateTest extends TestCase
 
         $response = $this->actingAs($user)->patchJson("/api/invoices/{$invoice->id}", [
             'payment_terms' => 'custom',
-            'due_on' => '2026-11-15',
+            'due_on' => now()->addDays(45)->toDateString(),
             'items' => [['description' => 'Design work', 'amount' => 1000]],
         ]);
 
         $response->assertOk();
-        $this->assertSame('2026-11-15', $invoice->fresh()->due_on->toDateString());
+        $this->assertSame(now()->addDays(45)->toDateString(), $invoice->fresh()->due_on->toDateString());
     }
 }

@@ -1,0 +1,5 @@
+[
+ {"id": 7001, "title": "Ads plan", "status": "accepted", "client_company_name": "Acme Co", "client_email": "pat@acme.example", "project_id": 501, "project_title": "Digital Advertising", "project_number": "ACM-1", "created_at": "2025-02-01T15:00:00.000Z", "sent_at": "2025-02-01T15:05:00.000Z", "accepted_at": "2025-02-03T09:00:00.000Z", "rejected_at": null, "total_amount": "0.0"},
+ {"id": 7002, "title": "Logo refresh", "status": "sent", "client_company_name": "ACME Co.", "client_email": "pat@acme.example", "project_id": 999, "project_title": "Logo", "project_number": "ACM-9", "created_at": "2025-03-01T15:00:00.000Z", "sent_at": "2025-03-01T15:05:00.000Z", "accepted_at": null, "rejected_at": null, "total_amount": "0.0"},
+ {"id": 7003, "title": "New website", "status": "sent", "client_company_name": "Birch Bakery", "client_email": "jo@birch.example", "project_id": 998, "project_title": "Website", "project_number": "BIR-1", "created_at": "__RECENT__", "sent_at": "__RECENT__", "accepted_at": null, "rejected_at": null, "total_amount": "0.0"}
+]

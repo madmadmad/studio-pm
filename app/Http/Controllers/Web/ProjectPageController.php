@@ -102,6 +102,12 @@ class ProjectPageController extends Controller
             ->when(! $user->hasPermission('proposals'), fn ($q) => $q->where('status', 'accepted'))
             ->with('items')]);
         $project->proposals->each(fn ($proposal) => $proposal->setAttribute('team', $proposal->teamSection())->setAttribute('about', $proposal->aboutSection()));
+        // The Files tab's uploads, and the Bonsai proposals (PDFs) under the
+        // Proposals tab -- by the same rule as the app's own proposals.
+        $project->setRelation('files', $project->files()->uploads()->with('user:id,name')->latest()->get());
+        $project->setAttribute('bonsai_proposals', $project->files()->bonsaiProposals()
+            ->when(! $user->hasPermission('proposals'), fn ($q) => $q->where('bonsai->status', 'accepted'))
+            ->get()->sortByDesc(fn ($file) => $file->bonsai['created_at'] ?? '')->values());
         if ($user->hasPermission('invoices')) {
             $project->load([
                 'invoices.items',

@@ -28,12 +28,15 @@ class PlaidController extends Controller
         $data = $request->validate([
             'public_token' => ['required', 'string'],
             'institution_name' => ['nullable', 'string', 'max:255'],
+            // Charges before it came over from Bonsai.
+            'import_from' => ['required', 'date'],
         ]);
 
         $token = $this->plaid->exchangePublicToken($data['public_token']);
         $item = PlaidItem::updateOrCreate(['item_id' => $token['item_id']], [
             'access_token' => $token['access_token'],
             'institution_name' => $data['institution_name'],
+            'import_from' => $data['import_from'],
         ]);
 
         return ['item' => $item->fresh(), 'result' => $this->trySync($item)];
@@ -49,8 +52,19 @@ class PlaidController extends Controller
                 'added' => $results->sum('added'),
                 'updated' => $results->sum('updated'),
                 'removed' => $results->sum('removed'),
+                'matched' => $results->sum('matched'),
             ],
         ];
+    }
+
+    // A new start date. Plaid is read again from the beginning so charges
+    // an earlier date left out come in now (those already in are skipped).
+    public function update(Request $request, PlaidItem $plaidItem)
+    {
+        $data = $request->validate(['import_from' => ['required', 'date']]);
+        $plaidItem->update(['import_from' => $data['import_from'], 'cursor' => null]);
+
+        return ['item' => $plaidItem->fresh(), 'result' => $this->trySync($plaidItem)];
     }
 
     // Stops the feed; expenses already imported stay.
@@ -73,7 +87,7 @@ class PlaidController extends Controller
         try {
             return $this->syncer->sync($item);
         } catch (RequestException) {
-            return ['added' => 0, 'updated' => 0, 'removed' => 0];
+            return ['added' => 0, 'updated' => 0, 'removed' => 0, 'matched' => 0];
         }
     }
 }

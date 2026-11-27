@@ -17,6 +17,8 @@
         table.parties { margin-bottom: 12px; }
         table.fields { margin-bottom: 24px; }
         .estimate { color: #595F64; margin-bottom: 19px; }
+        .contract { color: #595F64; font-size: 9.5px; line-height: 1.4; margin-top: 12px; }
+        .contract a { color: #4B7E3B; }
         .disclaimer { color: #595F64; font-size: 9.5px; line-height: 1.4; margin-bottom: 19px; white-space: pre-line; }
         {{-- The scope at the page's prose 1.6; bios, About and the
              disclaimer at its sm 1.4. --}}
@@ -157,6 +159,16 @@
     @if ($proposal->status === 'accepted')
         <div class="notice">
             Accepted{{ $proposal->accepted_at ? ' on '.$proposal->accepted_at->format('M j, Y') : '' }}.
+        </div>
+    @endif
+
+    {{-- The studio's contract: accepting the proposal is agreeing to it. --}}
+    @if ($proposal->accept_token && $proposal->contractPath())
+        @php($contractUrl = route('proposals.public.contract', $proposal->accept_token))
+        <div class="contract">
+            {{ $proposal->status === 'accepted' ? 'This proposal was accepted under' : 'By accepting this proposal, you agree to' }}
+            the terms of {{ $studio->name ? $studio->name.'’s' : 'our' }} contract:
+            <a href="{{ $contractUrl }}">{{ $contractUrl }}</a>
         </div>
     @endif
 

@@ -25,6 +25,7 @@ use App\Support\Money;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -83,7 +84,27 @@ class BonsaiImport
     /** @var list<array{date: string, balance: int}> the bank's balance after each row it exported */
     private array $bankBalances = [];
 
+    /** @var array<string, array{disk: ?string, path: string, name: string}> receipt files saved from Bonsai, by Bonsai expense id */
+    private array $receipts = [];
+
+    /** @var list<string> receipts stored on the private disk this run, removed again if it doesn't commit */
+    private array $storedReceipts = [];
+
+    private bool $commit = false;
+
     public function __construct(private Ledger $ledger) {}
+
+    // The receipts saved from Bonsai (Bonsai's own links only open signed
+    // in), by Bonsai expense id: each is copied onto its expense, in place
+    // of the link in its notes. Only when the import commits -- a dry run
+    // counts them and stores nothing. $disk null is a path on this machine.
+    /** @param array<string, array{disk: ?string, path: string, name: string}> $files */
+    public function withReceipts(array $files): static
+    {
+        $this->receipts = $files;
+
+        return $this;
+    }
 
     // $bankCsv is checking's export from the bank (the card payments come
     // from it, and the rest is matched against the ledger); $cardCsvs the
@@ -99,12 +120,21 @@ class BonsaiImport
             ->keyBy(fn (array $row) => (int) Str::afterLast($row['contractor_invoice_link'], '/'))
             ->all();
         $invoices = $this->readJsonl($itemsJsonl);
-        $bankRows = $bankCsv ? $this->readCsv($bankCsv) : [];
+        // Waterford's export lists today's not-yet-posted transactions too,
+        // marked "(Pending)" and without a balance: they can still change or
+        // drop off, so only posted rows count.
+        $bankRows = array_values(array_filter(
+            $bankCsv ? $this->readCsv($bankCsv) : [],
+            fn (array $row) => ! str_contains($row['Description'] ?? '', '(Pending)'),
+        ));
         $cardRows = StatementMatch::rows(array_merge(...array_map(fn ($csv) => $this->readCsv($csv), $cardCsvs)));
         $statements = array_filter([
             'checking' => StatementMatch::rows($bankRows),
             'capital_one_card' => $cardRows,
         ]);
+
+        $this->commit = $commit;
+        $this->storedReceipts = [];
 
         DB::beginTransaction();
         try {
@@ -124,6 +154,7 @@ class BonsaiImport
             $commit ? DB::commit() : DB::rollBack();
         } catch (Throwable $e) {
             DB::rollBack();
+            Storage::disk(config('filesystems.private_disk'))->delete($this->storedReceipts);
             throw $e;
         }
 
@@ -323,7 +354,10 @@ class BonsaiImport
                 $this->report->review('Notes mention personal funds', $line);
             }
 
+            $receipt = $this->receiptFor($r, $line);
+
             $expense = Expense::create([
+                ...$receipt,
                 'name' => $r['name'],
                 'amount' => Money::fromCents($cents),
                 'currency' => $r['currency'] ?: 'USD',
@@ -335,7 +369,7 @@ class BonsaiImport
                 'billing_status' => 'unbilled',
                 'paid_from_account_id' => $paidFrom->id,
                 'source_label' => 'Bonsai',
-                'notes' => trim(implode("\n", array_filter([trim($r['notes']), $r['receipt'] !== '' ? "Bonsai receipt: {$r['receipt']}" : null]))) ?: null,
+                'notes' => trim(implode("\n", array_filter([trim($r['notes']), $r['receipt'] !== '' && ! $receipt ? "Bonsai receipt: {$r['receipt']}" : null]))) ?: null,
             ]);
             $this->records->remember($key, $expense);
             $this->expenses[] = $expense;
@@ -348,6 +382,42 @@ class BonsaiImport
                 ];
             }
         }
+    }
+
+    // The receipt for a Bonsai expense row, as the expense's receipt_path
+    // and receipt_filename: stored on the private disk when committing,
+    // counted (and left out) in a dry run. Empty when no receipts were
+    // given, the row has none, or its file wasn't saved -- the Bonsai link
+    // then stays in the notes.
+    private function receiptFor(array $r, string $line): array
+    {
+        if (! $this->receipts || ! preg_match('#/expenses/(\d+)/receipt#', $r['receipt'], $m)) {
+            return [];
+        }
+        $file = $this->receipts[$m[1]] ?? null;
+        if (! $file) {
+            $this->report->review('Receipt not among the saved files (Bonsai link kept in the notes)', $line);
+
+            return [];
+        }
+        $this->report->count('Receipts attached');
+        if (! $this->commit) {
+            return [];
+        }
+
+        $disk = Storage::disk(config('filesystems.private_disk'));
+        $ext = strtolower(pathinfo($file['path'], PATHINFO_EXTENSION));
+        $path = 'expense-receipts/'.Str::random(40).($ext !== '' ? ".{$ext}" : '');
+        if ($file['disk'] === config('filesystems.private_disk')) {
+            $disk->copy($file['path'], $path);
+        } else {
+            $stream = $file['disk'] ? Storage::disk($file['disk'])->readStream($file['path']) : fopen($file['path'], 'r');
+            $disk->writeStream($path, $stream);
+            is_resource($stream) && fclose($stream);
+        }
+        $this->storedReceipts[] = $path;
+
+        return ['receipt_path' => $path, 'receipt_filename' => $file['name']];
     }
 
     // Refunds and credits on the card statement, which Bonsai never had:
@@ -522,7 +592,9 @@ class BonsaiImport
                 },
                 'sent_at' => $inv['sent_date'] ? Carbon::parse($inv['sent_date']) : Carbon::parse($inv['issued_date']),
             ]);
-            $invoice->forceFill(['invoice_number' => $number, 'legacy_number' => $legacy])->save();
+            // Still unpaid: the client pays through Bonsai, so the app sends
+            // no reminders for it until the team moves it over.
+            $invoice->forceFill(['invoice_number' => $number, 'legacy_number' => $legacy, 'collecting_in_bonsai' => $row['status'] !== 'paid'])->save();
             $this->records->remember($key, $invoice);
             $this->report->count($row['status'] === 'paid' ? 'Invoices, paid' : 'Invoices, open');
 

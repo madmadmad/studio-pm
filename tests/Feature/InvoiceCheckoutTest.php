@@ -16,6 +16,34 @@ class InvoiceCheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.stripe.secret' => 'sk_test_123']);
+    }
+
+    // Until the account's live keys are in, production offers no card
+    // payment: not on the page, and not through the checkout endpoint.
+    public function test_card_payment_waits_for_live_stripe_keys_in_production(): void
+    {
+        $invoice = $this->makeInvoice('sent');
+        $this->assertTrue($invoice->allowsCardPayment(), 'test keys are fine locally');
+
+        $this->app['env'] = 'production';
+        $this->assertFalse($invoice->allowsCardPayment());
+        $this->getJson("/i/{$invoice->public_token}")->assertOk();
+        $this->get("/i/{$invoice->public_token}")->assertInertia(fn ($page) => $page->where('invoice.can_pay_by_card', false));
+        $this->postJson("/api/invoices/{$invoice->public_token}/checkout", ['method' => 'card'])->assertStatus(422);
+
+        config(['services.stripe.secret' => 'sk_live_123']);
+        $this->assertTrue($invoice->allowsCardPayment());
+        $this->assertFalse($this->makeInvoice('sent', surcharge: false)->allowsCardPayment(), 'only surcharged invoices');
+
+        config(['services.stripe.secret' => null]);
+        $this->app['env'] = 'testing';
+        $this->assertFalse($invoice->allowsCardPayment(), 'no key, no card');
+    }
+
     private function makeInvoice(string $status, bool $surcharge = true): Invoice
     {
         $company = Company::create(['name' => 'Alder & Finch Design']);

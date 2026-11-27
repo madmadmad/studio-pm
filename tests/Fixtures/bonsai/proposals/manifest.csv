@@ -1,0 +1,3 @@
+id,created,status,client,project_id,project,title,total,file,bytes,ok
+7001,2025-02-01,accepted,Acme Co,501,Digital Advertising,Ads plan,4200.00,7001.pdf,40,True
+7002,2025-03-01,sent,Acme Co,999,Logo,Logo refresh,,7002.pdf,40,True

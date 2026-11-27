@@ -135,6 +135,11 @@ class Project extends Model
         return $this->hasMany(Expense::class);
     }
 
+    public function files(): HasMany
+    {
+        return $this->hasMany(ProjectFile::class);
+    }
+
     public function notes(): HasMany
     {
         return $this->hasMany(Note::class)->latest();

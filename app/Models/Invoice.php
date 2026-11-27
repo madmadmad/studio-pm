@@ -8,13 +8,14 @@ use App\Services\PushAlerts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\StripeStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Invoice extends Model
 {
-    protected $fillable = ['company_id', 'project_id', 'category_id', 'contact_id', 'status', 'surcharge', 'tax_name', 'tax_rate', 'issued_on', 'due_on', 'payment_terms', 'stripe_checkout_session_id', 'sent_at', 'reminders_enabled',
+    protected $fillable = ['company_id', 'project_id', 'category_id', 'contact_id', 'status', 'surcharge', 'tax_name', 'tax_rate', 'issued_on', 'due_on', 'payment_terms', 'stripe_checkout_session_id', 'sent_at', 'reminders_enabled', 'collecting_in_bonsai',
         'repeat', 'next_repeat_on', 'repeat_subject', 'repeat_message', 'repeat_cc', 'repeated_from_id'];
 
     public const REPEATS = ['monthly', 'yearly'];
@@ -33,6 +34,7 @@ class Invoice extends Model
         'first_viewed_at' => UtcDateTime::class,
         'last_viewed_at' => UtcDateTime::class,
         'reminders_enabled' => 'boolean',
+        'collecting_in_bonsai' => 'boolean',
         'next_repeat_on' => 'date',
         'repeat_cc' => 'array',
     ];
@@ -279,6 +281,11 @@ class Invoice extends Model
     // "Automatic reminders" dropdown.
     public function effectiveRemindersEnabled(): bool
     {
+        // Bonsai's own reminders are still chasing it.
+        if ($this->collecting_in_bonsai) {
+            return false;
+        }
+
         return $this->reminders_enabled ?? $this->company->effectiveRemindersEnabled();
     }
 
@@ -401,7 +408,7 @@ class Invoice extends Model
     // always available regardless of this flag.
     public function allowsCardPayment(): bool
     {
-        return (bool) $this->surcharge;
+        return (bool) $this->surcharge && StripeStatus::canTakePayments();
     }
 
     // Shared by the manual "Record payment" action and the Stripe webhook,

@@ -39,13 +39,18 @@ class PlaidClient
     // What Plaid Link opens with.
     public function createLinkToken(string $userId, string $clientName): string
     {
-        return $this->post('/link/token/create', [
+        return $this->post('/link/token/create', array_filter([
             'client_name' => $clientName,
             'user' => ['client_user_id' => $userId],
             'products' => ['transactions'],
             'country_codes' => ['US'],
             'language' => 'en',
-        ])['link_token'];
+            // Where a bank that signs in on its own site (OAuth: Capital
+            // One, Chase...) sends the person back to. Plaid lists such banks
+            // only when it's given, and it must be on the dashboard's Allowed
+            // Redirect URIs. HTTPS only, so production sets it.
+            'redirect_uri' => config('services.plaid.redirect_uri'),
+        ]))['link_token'];
     }
 
     /**

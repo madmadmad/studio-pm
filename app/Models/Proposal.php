@@ -14,6 +14,9 @@ use Illuminate\Support\Str;
 
 class Proposal extends Model
 {
+    // Where its contract is stored stays on the server (see contractPath()).
+    protected $hidden = ['contract_path'];
+
     protected $fillable = ['company_id', 'project_id', 'contact_id', 'title', 'body', 'disclaimer', 'team_user_ids', 'team_heading', 'show_about', 'estimate_amount', 'status', 'sent_at', 'accepted_at'];
 
     protected $casts = [
@@ -136,6 +139,18 @@ class Proposal extends Model
 
     // The date row under From | Client: the date, and either how long it's
     // good for or, once accepted, when it was.
+    // The contract (a PDF) this proposal links to: the one it was sent and
+    // accepted with; before it's sent, Settings' current one. An accepted
+    // proposal without one came before contracts were linked: none.
+    public function contractPath(): ?string
+    {
+        if ($this->contract_path || $this->status === 'accepted') {
+            return $this->contract_path;
+        }
+
+        return StudioProfile::current()->contract_path;
+    }
+
     public function documentDates(): array
     {
         return [

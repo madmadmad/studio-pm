@@ -56,10 +56,12 @@ class ImportReport
             }
         }
 
-        $out[] = '';
-        $out[] = 'Ledger afterwards';
-        foreach ($this->ledger as $line) {
-            $out[] = '  '.$line;
+        if ($this->ledger) {
+            $out[] = '';
+            $out[] = 'Ledger afterwards';
+            foreach ($this->ledger as $line) {
+                $out[] = '  '.$line;
+            }
         }
 
         return implode("\n", $out)."\n";

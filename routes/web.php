@@ -7,7 +7,9 @@ use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\Portal\TaskFileController as PortalTaskFileController;
 use App\Http\Controllers\ProposalController;
+use App\Http\Controllers\StudioContractController;
 use App\Http\Controllers\TaskFileController;
+use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\Web\AcceptInvitationController;
 use App\Http\Controllers\Web\AccountantSignInController;
 use App\Http\Controllers\Web\AlertPageController;
@@ -67,6 +69,7 @@ Route::get('/login/link/{user}/{token}', [AccountantSignInController::class, 've
 
 Route::get('/p/{token}', [PublicProposalController::class, 'show'])->name('proposals.public');
 Route::get('/p/{token}/pdf', [PublicProposalController::class, 'pdf'])->name('proposals.public.pdf');
+Route::get('/p/{token}/contract', [PublicProposalController::class, 'contract'])->name('proposals.public.contract');
 // A team section photo, only for someone in that proposal's team.
 Route::get('/p/{token}/team/{user}/photo', [PublicProposalController::class, 'teamPhoto'])->name('proposals.public.team-photo');
 Route::get('/i/{token}', [PublicInvoiceController::class, 'show'])->name('invoices.public');
@@ -126,6 +129,7 @@ Route::middleware(['auth', 'accountant.restrict', 'two-factor.required'])->group
     // A task's file, for staff who can see the task. The web guard by
     // name: clients have their own door (portal.task-files.show).
     Route::get('/task-files/{file}', [TaskFileController::class, 'show'])->middleware('auth:web')->name('task-files.show');
+    Route::get('/project-files/{file}', [ProjectFileController::class, 'show'])->middleware('auth:web')->name('project-files.show');
 
     // Each part of the studio behind its permission (config/permissions.php).
     // A super admin has them all; settings and team are theirs alone.
@@ -191,6 +195,10 @@ Route::middleware(['auth', 'accountant.restrict', 'two-factor.required'])->group
 
     Route::middleware('permission:settings')->group(function () {
         Route::get('/settings', [SettingsPageController::class, 'index'])->name('settings.index');
+        // Plaid's redirect for OAuth banks (PLAID_REDIRECT_URI points here).
+        Route::get('/settings/bank-feed-return', [SettingsPageController::class, 'bankFeedReturn'])->name('settings.bank-feed-return');
+        // The contract proposals link to, as uploaded (Settings → Proposals).
+        Route::get('/settings/contract', [StudioContractController::class, 'show'])->name('settings.contract');
 
         // The proposal, invoice and notification emails as they're sent,
         // for styling the templates.

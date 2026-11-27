@@ -31,6 +31,17 @@
         @include truncate;
         font-size: var(--font-size-sm);
         line-height: var(--line-height-sm);
+
+        // The project Files tab's names open the file.
+        @at-root a#{&} {
+            display: block;
+            color: inherit;
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
     }
 
     &__size {

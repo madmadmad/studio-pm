@@ -29,7 +29,7 @@ class ClearTrialData extends Command
         'expense_splits', 'expenses', 'plaid_dismissals', 'plaid_items',
         'payments', 'transactions', 'invoice_sends', 'invoice_items', 'invoices',
         'proposal_items', 'proposals',
-        'time_entries', 'task_files', 'subtasks', 'tasks', 'schedule_items', 'notes',
+        'time_entries', 'task_files', 'project_files', 'subtasks', 'tasks', 'schedule_items', 'notes',
         'project_favorites', 'project_user', 'projects',
         'contact_magic_links', 'contacts', 'companies',
         'notifications', 'jobs', 'job_batches', 'failed_jobs',
@@ -87,7 +87,8 @@ class ClearTrialData extends Command
     }
 
     // [disk, path] of every upload belonging to what's being deleted:
-    // receipts, message attachments, task files, team members' photos.
+    // receipts, message attachments, task and project files, team members'
+    // photos.
     private function files(array $teamIds): array
     {
         $private = config('filesystems.private_disk');
@@ -101,8 +102,13 @@ class ClearTrialData extends Command
                 $files[] = [$file->disk ?: $private, $path];
             }
         }
-        foreach (DB::table('task_files')->pluck('path') as $path) {
-            $files[] = ['public', $path];
+        foreach (DB::table('task_files')->get(['disk', 'path']) as $file) {
+            $files[] = [$file->disk ?: 'public', $file->path];
+        }
+        if (Schema::hasTable('project_files')) {
+            foreach (DB::table('project_files')->get(['disk', 'path']) as $file) {
+                $files[] = [$file->disk, $file->path];
+            }
         }
         foreach (DB::table('users')->whereIn('id', $teamIds)->get(['avatar_path', 'bio_photo_path']) as $user) {
             foreach (array_filter([$user->avatar_path, $user->bio_photo_path]) as $path) {

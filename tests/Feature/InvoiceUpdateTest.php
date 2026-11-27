@@ -60,7 +60,7 @@ class InvoiceUpdateTest extends TestCase
             'contact_id' => $contact->id,
             'surcharge' => true,
             'payment_terms' => 'custom',
-            'due_on' => '2026-11-01',
+            'due_on' => now()->addDays(45)->toDateString(),
             'items' => [['description' => 'Design work', 'amount' => 1000]],
         ]);
 
@@ -68,7 +68,7 @@ class InvoiceUpdateTest extends TestCase
         $invoice->refresh();
         $this->assertSame($contact->id, $invoice->contact_id);
         $this->assertTrue($invoice->surcharge);
-        $this->assertSame('2026-11-01', $invoice->due_on->toDateString());
+        $this->assertSame(now()->addDays(45)->toDateString(), $invoice->due_on->toDateString());
     }
 
     public function test_a_sent_invoice_can_be_edited(): void

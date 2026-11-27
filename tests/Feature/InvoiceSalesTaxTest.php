@@ -125,6 +125,7 @@ class InvoiceSalesTaxTest extends TestCase
 
     public function test_paying_online_by_card_is_always_offered(): void
     {
+        config(['services.stripe.secret' => 'sk_test_123']); // once Stripe can take payments (StripeStatus)
         [$invoice, $manager] = $this->createInvoice(['surcharge' => false, 'items' => [['description' => 'Design', 'amount' => 100]]]);
         $this->assertTrue($invoice->allowsCardPayment());
 

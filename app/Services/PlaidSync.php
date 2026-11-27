@@ -8,6 +8,7 @@ use App\Models\ExpenseCategory;
 use App\Models\PlaidDismissal;
 use App\Models\PlaidItem;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -22,6 +23,11 @@ use Illuminate\Support\Facades\Log;
 // from the list is remembered and never imported again.
 class PlaidSync
 {
+    // How far apart a hand-entered expense and the bank's charge can be dated
+    // and still be the same thing (a receipt dated the day of purchase, the
+    // charge posting a few days later).
+    private const MATCH_DAYS = 5;
+
     // Plaid categories that aren't spending.
     private const SKIPPED_CATEGORIES = ['INCOME', 'TRANSFER_IN', 'TRANSFER_OUT', 'LOAN_PAYMENTS'];
 
@@ -41,7 +47,7 @@ class PlaidSync
     public function __construct(private PlaidClient $plaid) {}
 
     /**
-     * @return array{added: int, updated: int, removed: int}
+     * @return array{added: int, updated: int, removed: int, matched: int}
      */
     public function sync(PlaidItem $item): array
     {
@@ -61,14 +67,22 @@ class PlaidSync
             ]);
 
             $dismissed = PlaidDismissal::whereIn('transaction_id', collect($added)->pluck('transaction_id'))->pluck('transaction_id')->flip();
-            $counts = ['added' => 0, 'updated' => 0, 'removed' => 0];
+            $counts = ['added' => 0, 'updated' => 0, 'removed' => 0, 'matched' => 0];
 
             foreach ($added as $t) {
-                if ($dismissed->has($t['transaction_id']) || ! $this->isExpense($t, $item)) {
+                if ($dismissed->has($t['transaction_id']) || ! $this->isExpense($t, $item) || $this->beforeStart($t, $item)) {
                     continue;
                 }
                 $expense = Expense::firstOrNew(['plaid_transaction_id' => $t['transaction_id']]);
                 if ($expense->exists) {
+                    continue;
+                }
+                // Already entered by hand: that expense is this charge. It
+                // stays the team's (see `plaid_matched` below).
+                if ($entered = $this->enteredByHand($t)) {
+                    $entered->forceFill(['plaid_transaction_id' => $t['transaction_id'], 'plaid_matched' => true])->saveQuietly();
+                    $counts['matched']++;
+
                     continue;
                 }
                 $expense->fill([
@@ -89,6 +103,10 @@ class PlaidSync
                 if (! $expense) {
                     continue;
                 }
+                // One the team entered: the bank's changes never touch it.
+                if ($expense->plaid_matched) {
+                    continue;
+                }
                 if (! $this->isExpense($t, $item)) {
                     $counts['removed'] += (int) $this->unlessLocked($expense, fn () => $expense->delete());
 
@@ -99,6 +117,10 @@ class PlaidSync
 
             // One by one, not a bulk delete, so each is reversed out of the
             // ledger.
+            // One the team entered is only unlinked, never deleted.
+            Expense::whereIn('plaid_transaction_id', collect($removed)->pluck('transaction_id'))
+                ->where('plaid_matched', true)
+                ->each(fn (Expense $expense) => $expense->forceFill(['plaid_transaction_id' => null, 'plaid_matched' => false])->saveQuietly());
             Expense::whereIn('plaid_transaction_id', collect($removed)->pluck('transaction_id'))
                 ->where('billing_status', 'unbilled')
                 ->get()
@@ -141,6 +163,29 @@ class PlaidSync
 
     // Posted, and spending: money out (Plaid's amounts are positive for
     // it), or a refund or credit to a credit card.
+    // Before the bank's start date: that history came over from Bonsai.
+    private function beforeStart(array $t, PlaidItem $item): bool
+    {
+        return $item->import_from && $t['date'] < $item->import_from->toDateString();
+    }
+
+    // The expense someone already entered for this charge: not from a bank
+    // feed, the same amount, dated within MATCH_DAYS of it. An exact name
+    // match wins, then the closest date, so two same-amount charges a week
+    // apart each find their own.
+    private function enteredByHand(array $t): ?Expense
+    {
+        $date = Carbon::parse($t['date']);
+        $name = strtolower((string) ($t['merchant_name'] ?: $t['name']));
+
+        return Expense::whereNull('plaid_transaction_id')
+            ->where('amount', round((float) $t['amount'], 2))
+            ->whereBetween('date', [$date->copy()->subDays(self::MATCH_DAYS)->toDateString(), $date->copy()->addDays(self::MATCH_DAYS)->toDateString()])
+            ->get()
+            ->sortBy(fn (Expense $e) => [strtolower($e->name) === $name ? 0 : 1, abs($e->date->diffInDays($date))])
+            ->first();
+    }
+
     private function isExpense(array $t, PlaidItem $item): bool
     {
         if (! empty($t['pending']) || in_array($t['personal_finance_category']['primary'] ?? null, self::SKIPPED_CATEGORIES, true)) {

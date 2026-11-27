@@ -148,6 +148,23 @@ class InvoiceReminderTest extends TestCase
         $this->assertDatabaseCount('invoice_sends', 0);
     }
 
+    // Unpaid when it came over from Bonsai: Bonsai's reminders chase it,
+    // until the team moves its collection here.
+    public function test_no_reminder_fires_for_an_invoice_collecting_in_bonsai_until_it_moves_here(): void
+    {
+        Mail::fake();
+        $invoice = $this->makeSentInvoice(['collecting_in_bonsai' => true]);
+        $this->travelToDueOffset(7);
+
+        $this->artisan('invoices:send-reminders');
+        $this->assertDatabaseCount('invoice_sends', 0);
+
+        $this->actingAs(User::factory()->create())->postJson("/api/invoices/{$invoice->id}/collect-here")
+            ->assertOk()->assertJsonPath('collecting_in_bonsai', false);
+        $this->artisan('invoices:send-reminders');
+        $this->assertDatabaseHas('invoice_sends', ['invoice_id' => $invoice->id, 'reminder_rule' => 'due_plus_7']);
+    }
+
     public function test_reminders_respect_the_per_invoice_override_even_when_the_client_default_is_on(): void
     {
         Mail::fake();

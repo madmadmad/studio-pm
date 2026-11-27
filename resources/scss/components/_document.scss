@@ -310,6 +310,29 @@
         border-radius: var(--radius-base);
     }
 
+    // Under a proposal's Accept button: accepting is agreeing to the
+    // studio's contract, with the link to it.
+    &__contract {
+        margin-top: var(--space-3);
+        margin-bottom: var(--space-6);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-sm);
+        color: var(--color-text-muted);
+    }
+
+    &__contract-link {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        color: var(--color-primary-text);
+        font-weight: var(--font-weight-medium);
+        white-space: nowrap;
+
+        svg {
+            flex-shrink: 0;
+        }
+    }
+
     &__pay-actions {
         display: flex;
         flex-wrap: wrap;

@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, DotsSixVertical, Eye, GearSix, DownloadSimple, Paperclip, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, CaretRight, Check, DotsSixVertical, Eye, GearSix, DownloadSimple, Paperclip, PencilSimple, Plus, Trash, Users, X } from '@phosphor-icons/react';
 import AppLayout from '../../Layouts/AppLayout';
 import Button from '../../Components/Button';
 import TitleInput from '../../Components/TitleInput';
@@ -43,7 +43,7 @@ import { useMessagePolling } from '../../lib/useMessagePolling';
 import SettingsSection from '../../Components/SettingsSection';
 
 // The team isn't a tab: it opens in a drawer from the header (TeamDrawer).
-const ALL_TABS = ['Schedule', 'Tasks', 'Notes', 'Messages', 'Time', 'Proposals', 'Billing', 'Expenses'];
+const ALL_TABS = ['Schedule', 'Tasks', 'Notes', 'Messages', 'Files', 'Time', 'Proposals', 'Billing', 'Expenses'];
 // The money tabs, each by its permission (`can`, from the server). Proposals
 // is everyone's: those without the permission see the approved ones.
 const TAB_PERMISSIONS = { Billing: 'invoices', Expenses: 'expenses' };
@@ -1627,6 +1627,107 @@ function ProposalRow({ proposal, onOpen, canEdit }) {
     );
 }
 
+const BONSAI_STATUS = {
+    accepted: { tone: 'success', label: 'Accepted' },
+    sent: { tone: 'accent', label: 'Sent' },
+    drafted: { tone: 'neutral', label: 'Draft' },
+    rejected: { tone: 'neutral', label: 'Declined' },
+    expired: { tone: 'neutral', label: 'Expired' },
+};
+
+// The proposals from before the app, kept as Bonsai's PDFs (bonsai:proposals):
+// each row opens its PDF in a new tab.
+function BonsaiProposals({ files }) {
+    if (files.length === 0) return null;
+
+    return (
+        <div className="card card--flush page-section page-section--loose">
+            <h3 className="month-divider__bar">
+                <span className="month-divider__label">From Bonsai</span>
+            </h3>
+            {files.map((file) => {
+                const b = file.bonsai || {};
+                const status = BONSAI_STATUS[b.status] || { tone: 'neutral', label: b.status || '—' };
+                return (
+                    <a key={file.id} href={file.url} target="_blank" rel="noopener" className="grid-row grid-row--action grid-row--link">
+                        <div className="project-proposals__title">
+                            {b.title || file.filename}
+                            <div className="project-proposals__date">{formatDate(b.sent_at || b.created_at)}</div>
+                        </div>
+                        <div className="project-proposals__estimate">{b.total ? formatCurrency(b.total) : '—'}</div>
+                        <div className="project-proposals__status"><Badge tone={status.tone} label={status.label} /></div>
+                        <div className="grid-row__actions"><span title="Open PDF" className="row-action"><CaretRight size={14} weight="bold" /></span></div>
+                    </a>
+                );
+            })}
+        </div>
+    );
+}
+
+// The team's files on the project: anyone working on it can add them.
+function FilesTab({ project }) {
+    const inputRef = useRef(null);
+    const [uploading, setUploading] = useState(false);
+    const [error, setError] = useState(null);
+    const files = project.files || [];
+
+    async function upload(e) {
+        const selected = [...e.target.files];
+        if (!selected.length) return;
+        setUploading(true);
+        setError(null);
+        try {
+            for (const file of selected) {
+                const formData = new FormData();
+                formData.append('file', file);
+                await api.postForm(`/api/projects/${project.id}/files`, formData);
+            }
+        } catch (err) {
+            setError(err.message || 'That file couldn\'t be added.');
+        } finally {
+            setUploading(false);
+            e.target.value = '';
+            reload();
+        }
+    }
+
+    async function remove(file) {
+        if (!window.confirm(`Remove "${file.filename}"?`)) return;
+        await api.delete(`/api/project-files/${file.id}`);
+        reload();
+    }
+
+    return (
+        <div>
+            <TabToolbar addLabel={uploading ? 'Uploading…' : 'Add files'} onAdd={() => inputRef.current.click()} disabled={uploading} />
+            <input ref={inputRef} type="file" multiple onChange={upload} hidden />
+            {error && <p className="form-message form-message--error page-section--tight">{error}</p>}
+            <div className="card card--flush">
+                {files.length === 0 ? (
+                    <EmptyState text="No files yet. Add briefs, contracts, assets and anything else the project needs." />
+                ) : files.map((file) => (
+                    <div key={file.id} className="task-files__item">
+                        <div className="task-files__info">
+                            <a href={file.url} target="_blank" rel="noopener" className="task-files__name">{file.filename}</a>
+                            <div className="task-files__size">
+                                {formatFileSize(file.size)} · {formatDate(file.created_at)}{file.user ? ` · ${file.user.name}` : ''}
+                            </div>
+                        </div>
+                        <div className="task-files__actions">
+                            <a href={file.url} download={file.filename} title="Download" className="icon-btn icon-btn--secondary task-files__action">
+                                <DownloadSimple />
+                            </a>
+                            <button onClick={() => remove(file)} title="Remove" className="icon-btn icon-btn--danger task-files__action task-files__action--reveal">
+                                <X />
+                            </button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 // With the Proposals permission: every proposal, to write, send and edit.
 // Without: the approved ones (all the server sends), read-only.
 function ProposalsTab({ project, services, canEdit }) {
@@ -1663,6 +1764,8 @@ function ProposalsTab({ project, services, canEdit }) {
                     </>
                 )}
             </div>
+
+            <BonsaiProposals files={project.bonsai_proposals || []} />
 
             {selectedProposal && !canEdit && (
                 <ProposalView proposal={selectedProposal} onClose={() => setSelectedProposalId(null)} />
@@ -2254,6 +2357,7 @@ export default function ProjectsShow({ project, canManageTeam, canEdit, can = {}
             {tab === 'Schedule' && <ScheduleTab project={project} />}
             {tab === 'Notes' && <NotesTab project={project} />}
             {tab === 'Messages' && <MessagesTab project={project} unread={unread} />}
+            {tab === 'Files' && <FilesTab project={project} />}
             {tab === 'Time' && <TimeTab project={project} timeServices={timeServices} />}
             {tab === 'Proposals' && <ProposalsTab project={project} services={services} canEdit={can.proposals} />}
             {tab === 'Billing' && <BillingTab project={project} />}

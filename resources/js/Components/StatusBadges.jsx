@@ -53,6 +53,10 @@ export function InvoiceStatusBadge({ invoice }) {
     else if (status === 'sent' && invoice.payments?.length) status = 'partial';
     else if (status === 'sent' && invoice.first_viewed_at) status = 'opened';
     const m = INVOICE_STATUS[status] || INVOICE_STATUS.draft;
+    // Still unpaid from Bonsai: collected there (see InvoiceDetail).
+    if (invoice.collecting_in_bonsai && status !== 'paid' && status !== 'refunded') {
+        return <Badge tone={m.tone} label={`${m.label} · Bonsai`} title="Collecting in Bonsai: the client pays it there" />;
+    }
     return <Badge tone={m.tone} label={m.label} title={openedSummary(invoice) ?? undefined} />;
 }
 

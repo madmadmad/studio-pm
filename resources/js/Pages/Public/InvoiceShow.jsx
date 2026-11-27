@@ -167,9 +167,10 @@ export default function InvoiceShow({ invoice, studio }) {
                         {/* Pay online | ACH/check instructions, side by side.
                             ACH is handled manually for now (the instructions),
                             so card is the only online option; the ACH
-                            checkout endpoint is still there. */}
+                            checkout endpoint is still there. Card shows only
+                            once Stripe takes real payments (can_pay_by_card). */}
                         <div className="document__pay">
-                            {invoice.surcharge && (
+                            {invoice.can_pay_by_card && (
                                 <div>
                                     <div className="section-label">Pay online</div>
                                     <div className="document__pay-actions">
@@ -188,7 +189,7 @@ export default function InvoiceShow({ invoice, studio }) {
                             {studio.payment_instructions && (
                                 <div>
                                     <div className="section-label">
-                                        {invoice.surcharge ? 'Prefer to pay by ACH or check?' : 'How to pay'}
+                                        {invoice.can_pay_by_card ? 'Prefer to pay by ACH or check?' : 'How to pay'}
                                     </div>
                                     <div className="document__instructions-text">{studio.payment_instructions}</div>
                                 </div>

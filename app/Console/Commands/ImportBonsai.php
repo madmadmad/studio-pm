@@ -24,6 +24,7 @@ class ImportBonsai extends Command
         {--from='.BonsaiRules::FROM.' : Leave out anything before this date}
         {--bank= : Checking\'s export from the bank: card payments come from it, and the ledger is matched against it (optional)}
         {--card=* : The card\'s exports, matched against the ledger (optional, one --card for each file)}
+        {--receipts= : The folder of receipts saved from Bonsai, each named by its Bonsai expense id (12345.pdf), with manifest.csv for the original names (optional)}
         {--opening-checking= : Checking\'s balance the day before --from}
         {--opening-card= : What the Capital One card owed the day before --from}
         {--opening-shareholder-note= : What the studio owed its shareholders the day before --from (the $200,000 they put in)}
@@ -101,6 +102,17 @@ class ImportBonsai extends Command
             'shareholder_note_payable' => $this->option('opening-shareholder-note'),
         ]);
 
+        if ($this->option('receipts')) {
+            $receipts = $this->receipts($this->option('receipts'));
+            if (! $receipts) {
+                $this->error("No receipts found in {$this->option('receipts')}.");
+
+                return self::FAILURE;
+            }
+            $this->line(count($receipts).' receipts found.');
+            $import->withReceipts($receipts);
+        }
+
         $report = $import->run($files['expenses'], $files['invoices'], $files['items'], $this->option('from'), $commit, $files['bank'], $opening, $cards);
 
         $path = 'bonsai-import/report-'.now()->format('Y-m-d-His').($commit ? '' : '-dry-run').'.txt';
@@ -112,5 +124,37 @@ class ImportBonsai extends Command
         $this->info($commit ? 'Imported.' : 'Dry run finished; nothing was saved. Run again with --force to import.');
 
         return self::SUCCESS;
+    }
+
+    // The receipt files in a folder (on --disk, or this machine), by Bonsai
+    // expense id, with the name each had in Bonsai from manifest.csv.
+    /** @return array<string, array{disk: ?string, path: string, name: string}> */
+    private function receipts(string $dir): array
+    {
+        $dir = rtrim($dir, '/');
+        $diskName = $this->option('disk') ?: null;
+        $disk = $diskName ? Storage::disk($diskName) : null;
+        $paths = $disk ? $disk->files($dir) : (glob("{$dir}/*") ?: []);
+
+        $names = [];
+        $manifest = $disk ? ($disk->exists("{$dir}/manifest.csv") ? $disk->get("{$dir}/manifest.csv") : null) : @file_get_contents("{$dir}/manifest.csv");
+        if ($manifest) {
+            $rows = array_map(fn ($line) => str_getcsv($line, escape: ''), preg_split('/\R/', trim($manifest)));
+            $header = array_shift($rows);
+            foreach ($rows as $row) {
+                $row = array_combine($header, array_pad($row, count($header), ''));
+                $names[$row['id']] = $row['original_name'] ?? '';
+            }
+        }
+
+        $files = [];
+        foreach ($paths as $path) {
+            $id = pathinfo($path, PATHINFO_FILENAME);
+            if (ctype_digit($id) && ! str_ends_with($path, '.part')) {
+                $files[$id] = ['disk' => $diskName, 'path' => $path, 'name' => ($names[$id] ?? '') ?: basename($path)];
+            }
+        }
+
+        return $files;
     }
 }

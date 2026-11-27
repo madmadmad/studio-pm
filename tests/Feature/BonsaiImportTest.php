@@ -95,6 +95,10 @@ class BonsaiImportTest extends TestCase
         $this->assertSame(1, $report->counts['Invoices, open']);
         $this->assertCount(1, $report->skipped['Invoice scheduled in Bonsai']);
 
+        // The unpaid one is still Bonsai's to collect (no reminders from here).
+        $this->assertTrue(Invoice::where('status', 'sent')->sole()->collecting_in_bonsai);
+        $this->assertSame(0, Invoice::where('status', 'paid')->where('collecting_in_bonsai', true)->count());
+
         $invoice = Invoice::where('invoice_number', 1001)->first();
         $this->assertSame('paid', $invoice->status);
         $this->assertSame(1010.0, $invoice->total());
@@ -255,5 +259,47 @@ class BonsaiImportTest extends TestCase
         $this->assertSame(1, Company::count());
         $this->assertCount(1, Storage::disk('private')->files('bonsai-import'));
         $this->artisan('bonsai:import', ['--disk' => 'private', '--expenses' => 'bonsai/missing.csv', '--invoices' => 'bonsai/invoices.csv', '--items' => 'bonsai/items.jsonl'])->assertFailed();
+    }
+
+    // The receipts saved from Bonsai go onto their expenses, by the Bonsai
+    // expense id in each row's receipt link, in place of that link.
+    public function test_saved_receipts_are_attached_to_their_expenses(): void
+    {
+        config(['filesystems.private_disk' => 'private']);
+        Storage::fake('private');
+        $dir = base_path('tests/Fixtures/bonsai');
+        $args = ['--expenses' => "{$dir}/expenses.csv", '--invoices' => "{$dir}/invoices.csv", '--items' => "{$dir}/items.jsonl", '--receipts' => "{$dir}/receipts"];
+
+        $this->artisan('bonsai:import', $args)->assertSuccessful();
+        $this->assertSame([], Storage::disk('private')->files('expense-receipts'), 'a dry run stores no receipts');
+
+        $this->artisan('bonsai:import', [...$args, '--force' => true])->assertSuccessful();
+
+        $printing = Expense::firstWhere('name', 'GOTPRINT.COM');
+        $this->assertSame('gotprint-invoice.pdf', $printing->receipt_filename);
+        Storage::disk('private')->assertExists($printing->receipt_path);
+        $this->assertStringNotContainsString('Bonsai receipt', (string) $printing->notes);
+        $this->assertStringContainsString('Bonsai receipt: https://app.hellobonsai.com/expenses/2/receipt', Expense::firstWhere('name', 'Spectrum')->notes, 'no saved file: the link stays');
+        $this->assertCount(1, Storage::disk('private')->files('expense-receipts'));
+    }
+
+    public function test_receipts_can_come_from_a_storage_disk(): void
+    {
+        config(['filesystems.private_disk' => 'private']);
+        Storage::fake('private');
+        $dir = base_path('tests/Fixtures/bonsai');
+        Storage::disk('private')->put('bonsai/receipts/4.pdf', file_get_contents("{$dir}/receipts/4.pdf"));
+        foreach (['expenses.csv', 'invoices.csv', 'items.jsonl'] as $file) {
+            Storage::disk('private')->put("bonsai/{$file}", file_get_contents("{$dir}/{$file}"));
+        }
+
+        $this->artisan('bonsai:import', [
+            '--disk' => 'private', '--expenses' => 'bonsai/expenses.csv', '--invoices' => 'bonsai/invoices.csv',
+            '--items' => 'bonsai/items.jsonl', '--receipts' => 'bonsai/receipts', '--force' => true,
+        ])->assertSuccessful();
+
+        $printing = Expense::firstWhere('name', 'GOTPRINT.COM');
+        $this->assertSame('4.pdf', $printing->receipt_filename, 'no manifest: the file\'s own name');
+        $this->assertSame(Storage::disk('private')->get('bonsai/receipts/4.pdf'), Storage::disk('private')->get($printing->receipt_path));
     }
 }

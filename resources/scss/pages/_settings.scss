@@ -54,6 +54,32 @@
         color: var(--color-text-muted);
     }
 
+    // Expenses tab, bank feeds: the start date beside each bank and Connect.
+    @at-root .bank-feeds__start {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        white-space: nowrap;
+
+        .input {
+            width: auto;
+        }
+    }
+
+    // Proposals tab: the contract's name (opens it) and when it was uploaded.
+    &__contract {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-2) var(--space-3);
+        min-width: 0;
+    }
+
+    &__contract-name {
+        font-weight: var(--font-weight-medium);
+        overflow-wrap: anywhere;
+    }
+
     &__logo-actions {
         display: flex;
         align-items: center;

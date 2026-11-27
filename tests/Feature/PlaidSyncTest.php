@@ -68,7 +68,7 @@ class PlaidSyncTest extends TestCase
         ]);
 
         $this->actingAs(User::factory()->create())
-            ->postJson('/api/plaid/items', ['public_token' => 'public-sandbox-1', 'institution_name' => 'Chase'])
+            ->postJson('/api/plaid/items', ['public_token' => 'public-sandbox-1', 'institution_name' => 'Chase', 'import_from' => '2026-09-01'])
             ->assertOk()
             ->assertJsonPath('result.added', 1)
             ->assertJsonMissingPath('item.access_token');
@@ -101,7 +101,7 @@ class PlaidSyncTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user)->postJson('/api/plaid/sync')->assertOk()->assertJsonPath('result.added', 2);
         $this->actingAs($user)->postJson('/api/plaid/sync')->assertOk()
-            ->assertJsonPath('result', ['added' => 1, 'updated' => 1, 'removed' => 1]);
+            ->assertJsonPath('result', ['added' => 1, 'updated' => 1, 'removed' => 1, 'matched' => 0]);
 
         $this->assertEqualsCanonicalizing(['Adobe', 'Spotify'], Expense::pluck('name')->all());
         $this->assertSame('59.99', Expense::firstWhere('name', 'Adobe')->amount);
@@ -233,5 +233,80 @@ class PlaidSyncTest extends TestCase
     public function test_team_members_cant_use_the_bank_feed(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'team_member']))->postJson('/api/plaid/sync')->assertForbidden();
+    }
+
+    // The history before the start date came over from Bonsai.
+    public function test_charges_before_the_banks_start_date_are_left_out(): void
+    {
+        $item = $this->connectedItem();
+        $item->update(['import_from' => '2026-09-14']);
+        Http::fake(['*/transactions/sync' => Http::response($this->syncPage([
+            $this->transaction('t-old', 20, ['date' => '2026-09-13']),
+            $this->transaction('t-new', 30, ['date' => '2026-09-14']),
+        ]))]);
+
+        $result = app(\App\Services\PlaidSync::class)->sync($item);
+
+        $this->assertSame(1, $result['added']);
+        $this->assertSame(['t-new'], Expense::pluck('plaid_transaction_id')->all());
+    }
+
+    public function test_connecting_needs_a_start_date_and_changing_it_reads_plaid_again(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->postJson('/api/plaid/items', ['public_token' => 'public-sandbox-1'])->assertUnprocessable();
+
+        $item = $this->connectedItem();
+        $item->update(['import_from' => '2026-09-14', 'cursor' => 'cursor-9']);
+        Http::fake(['*/transactions/sync' => Http::response($this->syncPage([
+            $this->transaction('t-old', 20, ['date' => '2026-09-10']),
+        ], cursor: 'cursor-10'))]);
+
+        $this->actingAs($user)->patchJson("/api/plaid/items/{$item->id}", ['import_from' => '2026-09-01'])
+            ->assertOk()->assertJsonPath('item.import_from', '2026-09-01')->assertJsonPath('result.added', 1);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/transactions/sync') && ! isset($request->data()['cursor']));
+    }
+
+    // A charge someone already entered by hand is linked, not added twice,
+    // and the bank's later changes never edit or delete it.
+    public function test_a_charge_already_entered_by_hand_is_matched_not_duplicated(): void
+    {
+        $item = $this->connectedItem();
+        $entered = Expense::create(['name' => 'Adobe', 'amount' => 54.99, 'date' => '2026-09-12', 'billing_status' => 'unbilled', 'is_billable' => false]);
+        $other = Expense::create(['name' => 'Linode', 'amount' => 54.99, 'date' => '2026-09-01', 'billing_status' => 'unbilled', 'is_billable' => false]);
+        Http::fake(['*/transactions/sync' => Http::sequence()
+            ->push($this->syncPage([$this->transaction('t-1', 54.99)]))
+            ->push($this->syncPage(modified: [$this->transaction('t-1', 60.00)], cursor: 'cursor-2'))
+            ->push($this->syncPage(removed: [['transaction_id' => 't-1', 'account_id' => 'acc-1']], cursor: 'cursor-3'))]);
+        $sync = app(\App\Services\PlaidSync::class);
+
+        $result = $sync->sync($item);
+        $this->assertSame(['added' => 0, 'updated' => 0, 'removed' => 0, 'matched' => 1], $result);
+        $this->assertSame('t-1', $entered->fresh()->plaid_transaction_id);
+        $this->assertNull($other->fresh()->plaid_transaction_id, 'too far apart');
+        $this->assertSame(2, Expense::count());
+
+        $sync->sync($item->fresh());
+        $this->assertSame('54.99', (string) $entered->fresh()->amount, 'the team\'s entry, not the bank\'s');
+
+        $sync->sync($item->fresh());
+        $this->assertNotNull($entered->fresh(), 'only unlinked');
+        $this->assertNull($entered->fresh()->plaid_transaction_id);
+    }
+
+    public function test_oauth_banks_get_the_redirect_address_when_one_is_set(): void
+    {
+        Http::fake(['*/link/token/create' => Http::response(['link_token' => 'link-1'])]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson('/api/plaid/link-token')->assertOk();
+        Http::assertSent(fn ($request) => ! array_key_exists('redirect_uri', $request->data()));
+
+        config(['services.plaid.redirect_uri' => 'https://madmadmad.studio/settings/bank-feed-return']);
+        $this->actingAs($user)->postJson('/api/plaid/link-token')->assertOk();
+        Http::assertSent(fn ($request) => ($request->data()['redirect_uri'] ?? null) === 'https://madmadmad.studio/settings/bank-feed-return');
+
+        $this->actingAs($user, 'web')->get('/settings/bank-feed-return?oauth_state_id=abc')
+            ->assertInertia(fn ($page) => $page->component('Settings/Index')->where('bankFeedReturn', true));
     }
 }

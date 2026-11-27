@@ -28,7 +28,10 @@ class PublicProposalController extends Controller
 
         return Inertia::render('Public/ProposalShow', [
             // Not whether it's been opened, nor who sent it -- the studio's to know.
-            'proposal' => $proposal->setAttribute('team', $proposal->teamSection($token))->setAttribute('about', $proposal->aboutSection())->setAttribute('dates', $proposal->documentDates())->makeHidden(['first_viewed_at', 'last_viewed_at', 'view_count', 'sent_by_user_id']),
+            'proposal' => $proposal->setAttribute('team', $proposal->teamSection($token))->setAttribute('about', $proposal->aboutSection())->setAttribute('dates', $proposal->documentDates())
+                // Its contract: accepting the proposal is agreeing to it.
+                ->setAttribute('contract_url', $proposal->contractPath() ? route('proposals.public.contract', $token) : null)
+                ->makeHidden(['first_viewed_at', 'last_viewed_at', 'view_count', 'sent_by_user_id']),
             'token' => $token,
             'studio' => StudioProfile::current(),
             // In the client's own color, whoever opens the link.
@@ -54,6 +57,17 @@ class PublicProposalController extends Controller
         $name = Str::slug($proposal->title) ?: 'proposal';
 
         return ProposalPdfRenderer::render($proposal)->download("proposal-{$name}.pdf");
+    }
+
+    // The contract this proposal links to (the version its client was sent
+    // or accepted), gated by the same token. Opens in the browser.
+    public function contract(string $token)
+    {
+        $proposal = Proposal::where('accept_token', $token)->firstOrFail();
+        $path = $proposal->contractPath();
+        abort_unless($path, 404);
+
+        return $this->respondWithPrivateFile(config('filesystems.private_disk'), $path, StudioProfile::current()->contractDownloadName());
     }
 
     // The bio photo of someone in this proposal's team section -- it's

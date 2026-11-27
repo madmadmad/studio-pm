@@ -10,6 +10,7 @@ import BankFeeds from '../../Components/BankFeeds';
 import RichTextEditor from '../../Components/RichTextEditor';
 import SettingsSection from '../../Components/SettingsSection';
 import { toRichText } from '../../lib/richText';
+import { formatDate } from '../../lib/format';
 import TabBar from '../../Components/TabBar';
 import { useRememberedTab } from '../../lib/useRememberedTab';
 
@@ -212,6 +213,64 @@ function StudioLogo({ initial }) {
     );
 }
 
+// The contract every proposal links to (a PDF): accepting a proposal is
+// agreeing to it. A new upload applies to proposals sent from then on;
+// those already sent keep the version their client got.
+function StudioContract({ initial }) {
+    const [contract, setContract] = useState(initial);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    async function run(task) {
+        setBusy(true);
+        setError('');
+        try {
+            setContract(await task());
+        } catch (err) {
+            setError(err.message || 'Could not update the contract.');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function upload(file) {
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('contract', file);
+        run(() => api.postForm('/api/studio-profile/contract', fd));
+    }
+
+    return (
+        <SettingsSection
+            title="Contract"
+            description={<>Every proposal links to this PDF, with a line saying that accepting the proposal is agreeing to its terms. Uploading a new version applies to proposals sent from then on; proposals already sent keep the version their client was sent.</>}
+        >
+        <div className="card card--padded form-stack settings__card">
+            {contract.has_contract ? (
+                <div className="settings__contract">
+                    <a href="/settings/contract" target="_blank" rel="noopener" className="settings__contract-name">{contract.contract_filename || 'Contract.pdf'}</a>
+                    {contract.contract_updated_at && <span className="form-hint">Uploaded {formatDate(contract.contract_updated_at)}</span>}
+                </div>
+            ) : (
+                <div className="form-hint">No contract yet: proposals don&rsquo;t link to one.</div>
+            )}
+            <div className="settings__logo-actions">
+                <label className={`btn btn--secondary settings__upload${busy ? ' settings__upload--busy' : ''}`}>
+                    {busy ? 'Uploading…' : contract.has_contract ? 'Upload a new version' : 'Upload PDF'}
+                    <input type="file" accept=".pdf,application/pdf" disabled={busy} onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} hidden />
+                </label>
+                {contract.has_contract && (
+                    <button type="button" disabled={busy} onClick={() => run(async () => { await api.delete('/api/studio-profile/contract'); return { has_contract: false }; })} className="text-action text-action--xs">
+                        Stop linking a contract
+                    </button>
+                )}
+            </div>
+            {error && <div className="form-error">{error}</div>}
+        </div>
+        </SettingsSection>
+    );
+}
+
 // Settings by the part of the app they shape, a tab each (linkable as
 // ?tab=Expenses).
 const TABS = ['General', 'Proposals', 'Invoices & payments', 'Expenses', 'Notifications'];
@@ -224,7 +283,7 @@ function initialTemplates(definitions, saved) {
     ]));
 }
 
-export default function SettingsIndex({ studioProfile, logos, emailTemplates = {}, plaidItems = [], plaidConfigured = false }) {
+export default function SettingsIndex({ studioProfile, logos, contract = { has_contract: false }, bankFeedReturn = false, emailTemplates = {}, plaidItems = [], plaidConfigured = false }) {
     const [form, setForm] = useState({
         name: studioProfile.name ?? '',
         address: studioProfile.address ?? '',
@@ -241,7 +300,10 @@ export default function SettingsIndex({ studioProfile, logos, emailTemplates = {
         sales_tax_name: studioProfile.sales_tax_name ?? '',
         sales_tax_rate: studioProfile.sales_tax_rate != null ? String(parseFloat(studioProfile.sales_tax_rate)) : '',
     });
-    const [tab, setTab] = useRememberedTab('settings-page-tab', TABS, { param: 'tab' });
+    const [rememberedTab, setTab] = useRememberedTab('settings-page-tab', TABS, { param: 'tab' });
+    // Back from a bank's own sign-in (Capital One): the bank feeds, to finish connecting.
+    const [returning, setReturning] = useState(bankFeedReturn);
+    const tab = returning ? 'Expenses' : rememberedTab;
     const [saving, setSaving] = useState(false);
     // The card whose Save was pressed, while its "Saved" shows.
     const [saved, setSaved] = useState(null);
@@ -266,7 +328,7 @@ export default function SettingsIndex({ studioProfile, logos, emailTemplates = {
 
             {/* Each card saves the studio profile (the whole form, so a save
                 never loses another card's unsaved edits). */}
-            <TabBar tabs={TABS} tab={tab} setTab={setTab} size="lg" />
+            <TabBar tabs={TABS} tab={tab} setTab={(next) => { setReturning(false); setTab(next); }} size="lg" />
 
             {tab === 'General' && (
                 <div className="settings-sections">
@@ -327,6 +389,7 @@ export default function SettingsIndex({ studioProfile, logos, emailTemplates = {
                             className="input"
                         />
                     </SettingsCard>
+                    <StudioContract initial={contract} />
                     <SettingsCard
                         id="disclaimer"
                         title="Estimate disclaimer"
@@ -435,7 +498,7 @@ export default function SettingsIndex({ studioProfile, logos, emailTemplates = {
 
             {tab === 'Expenses' && (
                 <div className="settings-sections">
-                    <BankFeeds items={plaidItems} configured={plaidConfigured} />
+                    <BankFeeds items={plaidItems} configured={plaidConfigured} resumeOauth={bankFeedReturn} />
                 </div>
             )}
 

@@ -1,6 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { DownloadSimple } from '@phosphor-icons/react';
+import { DownloadSimple, FilePdf } from '@phosphor-icons/react';
 import DocumentFrom from '../../Components/DocumentFrom';
 import { formatCurrency, formatDate } from '../../lib/format';
 import { api } from '../../lib/api';
@@ -99,6 +99,18 @@ export default function ProposalShow({ proposal, token, studio }) {
                     >
                         {accepting ? 'Accepting…' : 'Accept Proposal'}
                     </button>
+                )}
+
+                {/* The studio's contract: accepting the proposal is agreeing to it. */}
+                {proposal.contract_url && (
+                    <p className="document__contract">
+                        {status === 'accepted'
+                            ? <>This proposal was accepted under the terms of {studio.name || 'our'}{studio.name ? '’s' : ''} contract. </>
+                            : <>By accepting this proposal, you agree to the terms of {studio.name || 'our'}{studio.name ? '’s' : ''} contract. </>}
+                        <a href={proposal.contract_url} target="_blank" rel="noopener" className="document__contract-link">
+                            <FilePdf aria-hidden="true" /> Read the contract (PDF)
+                        </a>
+                    </p>
                 )}
 
                 <ProposalTeam team={proposal.team} />

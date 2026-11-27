@@ -257,6 +257,10 @@ class InvoiceController extends Controller
         if (array_key_exists('reminders_enabled', $data)) {
             $invoice->update(['reminders_enabled' => $data['reminders_enabled']]);
         }
+        // Sent from the app: the app collects it now, not Bonsai.
+        if ($invoice->collecting_in_bonsai) {
+            $invoice->update(['collecting_in_bonsai' => false]);
+        }
 
         $response = $method === 'link'
             ? $this->sendViaLink($request, $invoice, $data)
@@ -295,6 +299,16 @@ class InvoiceController extends Controller
     }
 
     // Ends a repeating series: no more copies (those made stay as they are).
+    // A Bonsai invoice's collection moves here: the app's reminders take
+    // over from Bonsai's (stop Bonsai's first, so the client isn't chased
+    // twice).
+    public function collectHere(Invoice $invoice)
+    {
+        $invoice->update(['collecting_in_bonsai' => false]);
+
+        return $invoice->fresh()->loadForDetail();
+    }
+
     public function stopRepeat(Invoice $invoice)
     {
         $invoice->update(['repeat' => null, 'next_repeat_on' => null]);

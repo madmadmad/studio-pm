@@ -49,6 +49,9 @@ return [
         'client_id' => env('PLAID_CLIENT_ID'),
         'secret' => env('PLAID_SECRET'),
         'env' => env('PLAID_ENV', 'sandbox'),
+        // OAuth banks (Capital One) return here: https://<app>/settings/bank-feed-return,
+        // also added to Plaid's Allowed Redirect URIs. Unset locally (Plaid wants HTTPS).
+        'redirect_uri' => env('PLAID_REDIRECT_URI'),
     ],
 
     // Google Calendar (App\Services\GoogleCalendarClient): each person

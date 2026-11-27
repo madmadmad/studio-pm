@@ -27,6 +27,8 @@ class PublicInvoiceController extends Controller
             // Not whether it's been opened -- that's the studio's to know.
             'invoice' => $invoice->setAttribute('document_title', $invoice->documentTitle())
                 ->setAttribute('remaining_balance', $invoice->remainingBalance())
+                // The card button: a surcharged invoice, once Stripe takes real payments.
+                ->setAttribute('can_pay_by_card', $invoice->allowsCardPayment())
                 ->makeHidden(['first_viewed_at', 'last_viewed_at', 'view_count']),
             'studio' => StudioProfile::current(),
             // In the client's own color, whoever opens the link.

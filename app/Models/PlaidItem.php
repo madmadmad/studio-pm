@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 // (App\Services\PlaidSync); the access token never leaves the server.
 class PlaidItem extends Model
 {
-    protected $fillable = ['item_id', 'access_token', 'institution_name', 'accounts', 'cursor', 'last_synced_at', 'last_error'];
+    protected $fillable = ['item_id', 'access_token', 'institution_name', 'import_from', 'accounts', 'cursor', 'last_synced_at', 'last_error'];
 
     protected $hidden = ['access_token', 'cursor'];
 
@@ -16,6 +16,8 @@ class PlaidItem extends Model
         'access_token' => 'encrypted',
         'accounts' => 'array',
         'last_synced_at' => 'datetime',
+        // Charges dated before it aren't imported (they came from Bonsai).
+        'import_from' => 'date:Y-m-d',
     ];
 
     // "Chase ••4521" -- an imported expense's source label.

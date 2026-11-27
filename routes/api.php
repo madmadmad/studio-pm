@@ -37,12 +37,14 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ScheduleItemController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\StudioContractController;
 use App\Http\Controllers\StudioLogoController;
 use App\Http\Controllers\StudioProfileController;
 use App\Http\Controllers\SubtaskController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskFavoriteController;
 use App\Http\Controllers\TaskFileController;
+use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\TaxController;
 use App\Http\Controllers\TimeEntryController;
 use App\Http\Controllers\TodoCategoryController;
@@ -63,6 +65,9 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
     Route::apiResource('projects.tasks', TaskController::class)->shallow();
     Route::apiResource('tasks.subtasks', SubtaskController::class)->shallow()->only(['store', 'update', 'destroy']);
     Route::apiResource('tasks.files', TaskFileController::class)->shallow()->only(['store', 'destroy']);
+    // Not shallow: tasks.files already has /files/{file}.
+    Route::post('projects/{project}/files', [ProjectFileController::class, 'store']);
+    Route::delete('project-files/{file}', [ProjectFileController::class, 'destroy']);
     Route::apiResource('projects.notes', NoteController::class)->shallow()->only(['index', 'store', 'update', 'destroy']);
     Route::post('projects/{project}/schedule-items/from-services', [ScheduleItemController::class, 'storeFromServices']);
     Route::put('projects/{project}/schedule-items/order', [ScheduleItemController::class, 'reorder']);
@@ -173,6 +178,7 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid']);
         Route::post('invoices/{invoice}/refunds', [InvoicePaymentController::class, 'refund']);
         Route::post('invoices/{invoice}/repeat/stop', [InvoiceController::class, 'stopRepeat']);
+        Route::post('invoices/{invoice}/collect-here', [InvoiceController::class, 'collectHere']);
     });
     // Invoices pick a category; Settings manages the list.
     Route::middleware('permission:invoices,settings')->get('invoice-categories', [InvoiceCategoryController::class, 'index']);
@@ -233,11 +239,14 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::patch('studio-profile', [StudioProfileController::class, 'update']);
         Route::post('studio-profile/logo/{variant}', [StudioLogoController::class, 'store']);
         Route::delete('studio-profile/logo/{variant}', [StudioLogoController::class, 'destroy']);
+        Route::post('studio-profile/contract', [StudioContractController::class, 'store']);
+        Route::delete('studio-profile/contract', [StudioContractController::class, 'destroy']);
         Route::apiResource('invoice-categories', InvoiceCategoryController::class)->only(['store', 'update', 'destroy']);
         // Bank feeds (Plaid), in Settings: connect, sync, disconnect.
         Route::post('plaid/link-token', [PlaidController::class, 'linkToken']);
         Route::post('plaid/items', [PlaidController::class, 'store']);
         Route::post('plaid/sync', [PlaidController::class, 'sync']);
+        Route::patch('plaid/items/{plaidItem}', [PlaidController::class, 'update']);
         Route::delete('plaid/items/{plaidItem}', [PlaidController::class, 'destroy']);
     });
 

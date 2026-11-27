@@ -65,6 +65,7 @@ class InvoiceTotalsTest extends TestCase
 
     public function test_allows_card_payment_reflects_the_surcharge_flag(): void
     {
+        config(['services.stripe.secret' => 'sk_test_123']); // once Stripe can take payments (StripeStatus)
         $this->assertTrue($this->makeInvoice(surcharge: true)->allowsCardPayment());
         $this->assertFalse($this->makeInvoice(surcharge: false)->allowsCardPayment());
     }

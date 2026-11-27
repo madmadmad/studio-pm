@@ -23,3 +23,11 @@
         grid-column: span 3;
     }
 }
+
+// A Bonsai proposal's date, under its title.
+.project-proposals__date {
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-xs);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-text-muted);
+}

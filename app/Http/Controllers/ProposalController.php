@@ -174,7 +174,9 @@ class ProposalController extends Controller
             return;
         }
 
-        $proposal->forceFill(['sent_by_user_id' => $sender->id]);
+        // The contract the client is sent (Settings' current one), kept with
+        // the proposal: what they agree to by accepting it.
+        $proposal->forceFill(['sent_by_user_id' => $sender->id, 'contract_path' => StudioProfile::current()->contract_path]);
         $proposal->update(['status' => 'sent', 'sent_at' => $proposal->sent_at ?? now()]);
 
         if ($proposal->project_id) {
@@ -244,6 +246,8 @@ class ProposalController extends Controller
 
         if ($proposal->status !== 'accepted') {
             DB::transaction(function () use ($proposal) {
+                // Accepting is agreeing to the contract it links to.
+                $proposal->forceFill(['contract_path' => $proposal->contractPath()]);
                 $proposal->update(['status' => 'accepted', 'accepted_at' => now()]);
 
                 // Adds to (not replaces) the project's budget -- a project can

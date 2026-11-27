@@ -15,7 +15,28 @@ class StudioProfile extends Model
     protected $casts = [
         'sales_tax_rate' => 'decimal:3',
         'email_templates' => 'array',
+        'contract_updated_at' => 'datetime',
     ];
+
+    // Where the contract is stored stays on the server; pages get
+    // contractSummary() instead.
+    protected $hidden = ['contract_path'];
+
+    // Settings' contract row: whether there is one, its name and date.
+    public function contractSummary(): array
+    {
+        return [
+            'has_contract' => (bool) $this->contract_path,
+            'contract_filename' => $this->contract_path ? $this->contract_filename : null,
+            'contract_updated_at' => $this->contract_path ? $this->contract_updated_at?->toIso8601String() : null,
+        ];
+    }
+
+    // What the client's download is called: "<Studio> Contract.pdf" or the uploaded name.
+    public function contractDownloadName(): string
+    {
+        return $this->contract_filename ?: 'Contract.pdf';
+    }
 
     // Singleton -- the app only ever has one studio to represent, so there's
     // always exactly one row rather than a set the user picks from. A new

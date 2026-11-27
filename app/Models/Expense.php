@@ -21,6 +21,7 @@ class Expense extends Model
         'amount' => 'decimal:2',
         'markup_percent' => 'decimal:2',
         'is_billable' => 'boolean',
+        'plaid_matched' => 'boolean',
         'is_recurring' => 'boolean',
         'date' => 'date',
     ];
