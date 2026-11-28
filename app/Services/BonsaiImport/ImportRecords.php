@@ -37,6 +37,13 @@ class ImportRecords
         return isset($this->known[$key]) ? $class::find($this->known[$key][1]) : null;
     }
 
+    // Every key starting with $prefix, with the record it stands for.
+    /** @return array<string, array{0: string, 1: int}> */
+    public function withPrefix(string $prefix): array
+    {
+        return array_filter($this->known, fn ($key) => str_starts_with($key, $prefix), ARRAY_FILTER_USE_KEY);
+    }
+
     public function remember(string $key, Model $record): void
     {
         DB::table('import_records')->insert([

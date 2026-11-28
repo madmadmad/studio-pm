@@ -136,6 +136,90 @@ class BonsaiImportTest extends TestCase
         $this->assertFalse(Invoice::where('issued_on', '2027-03-09')->exists());
     }
 
+    // The exports again, as Bonsai has them some days later.
+    private function later(callable $invoices, callable $expenses): array
+    {
+        $dir = base_path('tests/Fixtures/bonsai');
+        $csv = tempnam(sys_get_temp_dir(), 'invoices-');
+        $exp = tempnam(sys_get_temp_dir(), 'expenses-');
+        file_put_contents($csv, $invoices(file_get_contents("{$dir}/invoices.csv")));
+        file_put_contents($exp, $expenses(file_get_contents("{$dir}/expenses.csv")));
+
+        return [$exp, $csv, "{$dir}/items.jsonl"];
+    }
+
+    public function test_catching_up_records_payments_and_lists_edits_without_copying_them(): void
+    {
+        $this->import();
+        $open = Invoice::where('status', 'sent')->sole();
+        $expenses = Expense::count();
+
+        // Since: the open invoice paid by card in Bonsai ($1.50 surcharge,
+        // $1.75 fee); Spectrum's note edited; Columbia Gas deleted; a new
+        // expense entered.
+        [$exp, $csv, $items] = $this->later(
+            fn ($c) => str_replace(
+                'outstanding,50.0,50.0,0.0,0.0,0.0,0.0,1.5,true,"",USD,2026-09-30,2026-10-30,""',
+                'paid,50.0,0,0.0,0.0,51.5,49.75,1.5,true,credit_card,USD,2026-09-30,2026-10-30,2026-12-02 15:00:00 UTC',
+                $c,
+            ),
+            fn ($c) => str_replace(
+                // The project renamed: the same expenses, nothing to do.
+                ['Digital Advertising', '2025-03-05,Spectrum,USD,120.0,0,120.0,0.0,"","","","","",Internet', "2025-03-06,Columbia Gas,USD,80.0,0,80.0,0.0,\"\",\"\",\"\",\"\",\"\",Utilities,https://app.hellobonsai.com/expenses/3/receipt,false\n"],
+                ['Acme Digital Advertising', '2025-03-05,Spectrum,USD,120.0,0,120.0,0.0,"","","","","Office line",Internet', ''],
+                $c,
+            )."2026-12-01,Staples,USD,42.0,0,42.0,0.0,\"\",\"\",\"\",\"\",\"\",Office Supplies,\"\",false\n",
+        );
+
+        try {
+            $report = app(BonsaiImport::class)->withCatchUp()->run($exp, $csv, $items, '2025-01-01', true);
+            // Running it again finds nothing more to do.
+            $again = app(BonsaiImport::class)->withCatchUp()->run($exp, $csv, $items, '2025-01-01', true);
+        } finally {
+            @unlink($exp);
+            @unlink($csv);
+        }
+
+        $open->refresh();
+        $this->assertSame('paid', $open->status);
+        $this->assertFalse($open->collecting_in_bonsai);
+        $this->assertSame(1, $open->payments()->count());
+        $this->assertSame('card', $open->payments()->value('method'));
+        $this->assertSame(1, $report->counts['Paid in Bonsai since the last import']);
+
+        // Only Staples is new: the edited Spectrum isn't copied, and Columbia
+        // Gas stays until someone deletes it here.
+        $this->assertSame($expenses + 1, Expense::count());
+        $this->assertSame(1, Expense::where('name', 'Spectrum')->count());
+        $this->assertCount(1, $report->review['Changed in Bonsai since the last import (not imported again: update it here by hand)']);
+        $this->assertGreaterThan(0, $report->counts['Expenses whose project or client was renamed in Bonsai (no change here)']);
+        $this->assertStringContainsString('Columbia Gas', $report->review['Gone from Bonsai since the last import (still here: delete it if it was deleted)'][0]);
+
+        $this->assertArrayNotHasKey('Paid in Bonsai since the last import', $again->counts);
+        $this->assertArrayNotHasKey('Changed in Bonsai since the last import (not imported again: update it here by hand)', $again->review);
+        $this->assertSame($expenses + 1, Expense::count());
+        $this->assertSame(1, Payment::where('invoice_id', $open->id)->count());
+    }
+
+    public function test_catching_up_lists_an_open_invoice_bonsai_no_longer_has(): void
+    {
+        $this->import();
+
+        [$exp, $csv, $items] = $this->later(
+            fn ($c) => preg_replace('/^outstanding,.*\n/m', '', $c),
+            fn ($c) => $c,
+        );
+        try {
+            $report = app(BonsaiImport::class)->withCatchUp()->run($exp, $csv, $items, '2025-01-01', true);
+        } finally {
+            @unlink($exp);
+            @unlink($csv);
+        }
+
+        $this->assertCount(1, $report->review['Open here, but no longer outstanding in Bonsai (deleted or voided there?)']);
+        $this->assertSame('sent', Invoice::where('collecting_in_bonsai', true)->sole()->status);
+    }
+
     public function test_a_reused_invoice_number_keeps_it_as_a_reference(): void
     {
         $this->import();

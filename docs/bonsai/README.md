@@ -61,3 +61,23 @@ a 500.
   a.download = 'bonsai-projects.json'; a.click();
 })();
 ```
+
+## Catching up after launch: `bonsai:import --catch-up`
+
+Run this regularly until every invoice collected in Bonsai is paid. Pull
+fresh `expenses.csv`, `invoices.csv` and `items.jsonl` (bank and card exports
+are optional), then dry-run with the usual options plus `--catch-up`, read the
+report, and add `--force`.
+
+On top of a normal import, which adds new invoices and expenses, it:
+
+- records the payment on an invoice Bonsai now shows as paid but that's open
+  here (same method and fee as the import), and turns off "Collecting in
+  Bonsai"
+- lists an open invoice Bonsai no longer has, or whose total changed
+- recognizes an expense edited in Bonsai (two of date, name and amount still
+  match a row that's gone) and doesn't import it again. If only its project or
+  client changed, it's just linked; otherwise it's listed to update by hand.
+- lists an expense gone from Bonsai, to delete here if it was deleted there
+
+Nothing is ever deleted or edited automatically.

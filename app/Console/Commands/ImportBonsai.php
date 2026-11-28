@@ -29,6 +29,7 @@ class ImportBonsai extends Command
         {--opening-card= : What the Capital One card owed the day before --from}
         {--opening-shareholder-note= : What the studio owed its shareholders the day before --from (the $200,000 they put in)}
         {--disk= : Read the files from this storage disk (paths on it) and save the report there}
+        {--catch-up : The books are live: also record payments Bonsai has taken on invoices already here, and list what changed or went in Bonsai since the last import, rather than importing an edited expense again}
         {--force : Import for real (back up the database first)}';
 
     protected $description = 'Import the Bonsai history (a dry run unless --force)';
@@ -113,9 +114,10 @@ class ImportBonsai extends Command
             $import->withReceipts($receipts);
         }
 
+        $import->withCatchUp((bool) $this->option('catch-up'));
         $report = $import->run($files['expenses'], $files['invoices'], $files['items'], $this->option('from'), $commit, $files['bank'], $opening, $cards);
 
-        $path = 'bonsai-import/report-'.now()->format('Y-m-d-His').($commit ? '' : '-dry-run').'.txt';
+        $path = 'bonsai-import/'.($this->option('catch-up') ? 'catch-up-' : 'report-').now()->format('Y-m-d-His').($commit ? '' : '-dry-run').'.txt';
         $reportDisk = Storage::disk($this->option('disk') ?: 'local');
         $reportDisk->put($path, $report->render(full: true));
 

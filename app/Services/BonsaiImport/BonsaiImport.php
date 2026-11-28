@@ -23,6 +23,8 @@ use App\Services\Posting\ExpensePoster;
 use App\Services\Posting\PaymentPoster;
 use App\Support\Money;
 use Database\Seeders\ChartOfAccountsSeeder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -63,7 +65,7 @@ class BonsaiImport
     /** @var array<string, Project> "company id:normalized name" => project */
     private array $projectsByName = [];
 
-    /** @var array<string, int> invoice number => fee in cents, from Bonsai's online payments */
+    /** @var array<string, list<int>> invoice number => fees in cents, from Bonsai's online payments */
     private array $bonsaiFees = [];
 
     /** @var list<array{expense: Expense, company: int, project: string, name: string, price: int, date: string, line: string, taken: bool}> */
@@ -92,7 +94,21 @@ class BonsaiImport
 
     private bool $commit = false;
 
+    // Catching up on Bonsai since the last import (withCatchUp).
+    private bool $catchUp = false;
+
     public function __construct(private Ledger $ledger) {}
+
+    // Catching up after the books are live, rather than importing fresh:
+    // besides adding what's new, it records payments Bonsai has taken on
+    // invoices already here, and lists what changed or went in Bonsai
+    // (an edited expense isn't imported again, as a second copy).
+    public function withCatchUp(bool $catchUp = true): static
+    {
+        $this->catchUp = $catchUp;
+
+        return $this;
+    }
 
     // The receipts saved from Bonsai (Bonsai's own links only open signed
     // in), by Bonsai expense id: each is copied onto its expense, in place
@@ -240,11 +256,17 @@ class BonsaiImport
     {
         $sameDay = collect($rows)->groupBy(fn (array $r) => $r['date'].'|'.$this->cents($r['amount_after_tax']));
         $seen = [];
+        $keyFor = function (array $r) use (&$seen): string {
+            $hash = sha1(implode('|', [$r['date'], $r['name'], $r['amount_after_tax'], $r['tags'], $r['client'], $r['project'], $r['notes'], $r['receipt']]));
+
+            return "expense:{$hash}:".($seen[$hash] = ($seen[$hash] ?? -1) + 1);
+        };
+        $stale = $this->catchUp ? $this->staleExpenses(array_map($keyFor, $rows)) : [];
+        $seen = [];
 
         foreach ($rows as $r) {
             $line = $this->describe($r);
-            $hash = sha1(implode('|', [$r['date'], $r['name'], $r['amount_after_tax'], $r['tags'], $r['client'], $r['project'], $r['notes'], $r['receipt']]));
-            $key = "expense:{$hash}:".($seen[$hash] = ($seen[$hash] ?? -1) + 1);
+            $key = $keyFor($r);
             if ($this->records->has($key)) {
                 $this->report->count('Expenses already imported (skipped)');
 
@@ -281,12 +303,22 @@ class BonsaiImport
 
             $cents = $this->cents($r['amount_after_tax']);
             if (preg_match(BonsaiRules::BONSAI_FEE, $r['name'], $m)) {
-                if (abs(($this->bonsaiFees[$m[1]] ?? -100) - $cents) <= 1) {
+                if (collect($this->bonsaiFees[$m[1]] ?? [])->contains(fn (int $fee) => abs($fee - $cents) <= 1)) {
                     $this->report->skip('Bonsai payment fee (posted with its payment)', $line);
 
                     continue;
                 }
                 $this->report->review('Bonsai fee with no matching payment (imported as a fee)', $line);
+            }
+
+            // Catching up, a row the rules let through may be an edit of
+            // one imported before rather than a new one.
+            if ($this->catchUp && ($old = $this->editedFrom($r, $key, $stale)) !== null) {
+                $this->sameExpense($r, $old['record'])
+                    ? $this->report->count('Expenses whose project or client was renamed in Bonsai (no change here)')
+                    : $this->report->review('Changed in Bonsai since the last import (not imported again: update it here by hand)', "{$line}\n      was: {$old['line']}");
+
+                continue;
             }
 
             $tag = trim($r['tags']);
@@ -316,13 +348,7 @@ class BonsaiImport
                 continue;
             }
 
-            $categoryName = match (true) {
-                BonsaiRules::isMedia($r['name']) => 'Advertising',
-                BonsaiRules::isPrinting($r['name']) => 'Printing',
-                BonsaiRules::isHosting($r['name']) => 'Hosting',
-                default => is_string($alias) ? $alias : $tag,
-            };
-            $category = $this->categories[$categoryName] ?? null;
+            $category = $this->categoryFor($r);
             if (! $category) {
                 $this->report->review('Tag with no category (posts to Uncategorized)', $line);
             }
@@ -382,6 +408,117 @@ class BonsaiImport
                 ];
             }
         }
+
+        foreach ($stale as $old) {
+            if (! $old['matched']) {
+                $this->report->review('Gone from Bonsai since the last import (still here: delete it if it was deleted)', $old['line']);
+            }
+        }
+    }
+
+    // Catching up: what was imported from rows Bonsai no longer has (each
+    // edited or deleted since) -- by its key, with enough to recognize it.
+    // Leaves out a record a newer row already points at (an edit noted on
+    // an earlier catch-up).
+    /** @return array<string, array{date: string, cents: int, name: string, line: string, record: Model, matched: bool}> */
+    private function staleExpenses(array $presentKeys): array
+    {
+        $present = array_flip($presentKeys);
+        $known = $this->records->withPrefix('expense:');
+        $current = [];
+        foreach ($known as $key => [$type, $id]) {
+            if (isset($present[$key])) {
+                $current["{$type}:{$id}"] = true;
+            }
+        }
+
+        $stale = [];
+        foreach ($known as $key => [$type, $id]) {
+            if (isset($present[$key]) || isset($current["{$type}:{$id}"])) {
+                continue;
+            }
+            $class = Relation::getMorphedModel($type) ?? $type;
+            $record = class_exists($class) ? $class::find($id) : null;
+            if ($record instanceof Expense) {
+                $stale[$key] = [
+                    'date' => $record->date->toDateString(), 'cents' => Money::toCents($record->amount), 'name' => $this->norm($record->name),
+                    'line' => "{$record->date->toDateString()} {$record->name} \${$record->amount} (expense #{$record->id})", 'record' => $record, 'matched' => false,
+                ];
+            } elseif ($record instanceof JournalEntry) {
+                $stale[$key] = [
+                    'date' => $record->entry_date->toDateString(), 'cents' => -1, 'name' => '',
+                    'line' => "{$record->entry_date->toDateString()} {$record->memo} (journal entry #{$record->id})", 'record' => $record, 'matched' => false,
+                ];
+            }
+        }
+
+        return $stale;
+    }
+
+    // The expense category a Bonsai row goes to: by what it is (ads,
+    // printing, hosting), else its tag (through Bonsai's aliases).
+    private function categoryFor(array $r): ?ExpenseCategory
+    {
+        $tag = trim($r['tags']);
+        $alias = ChartOfAccountsSeeder::BONSAI_ALIASES[$tag] ?? null;
+        $name = match (true) {
+            BonsaiRules::isMedia($r['name']) => 'Advertising',
+            BonsaiRules::isPrinting($r['name']) => 'Printing',
+            BonsaiRules::isHosting($r['name']) => 'Hosting',
+            default => is_string($alias) ? $alias : $tag,
+        };
+
+        return $this->categories[$name] ?? null;
+    }
+
+    // Catching up: whether an edited Bonsai row still says what the record
+    // imported from it says -- only its project or client renamed, or its
+    // Bonsai receipt link gone, say. (A journal entry is never the same.)
+    private function sameExpense(array $r, Model $record): bool
+    {
+        if (! $record instanceof Expense) {
+            return false;
+        }
+        $notes = fn (?string $text) => trim(preg_replace('/^Bonsai receipt: .*$/m', '', (string) $text));
+
+        return $record->date->toDateString() === $r['date']
+            && Money::toCents($record->amount) === $this->cents($r['amount_after_tax'])
+            && $record->name === $r['name']
+            && $record->category_id === $this->categoryFor($r)?->id
+            && $notes($record->notes) === $notes($r['notes']);
+    }
+
+    // Catching up: the imported record a new Bonsai row is an edit of --
+    // one gone from Bonsai that shares at least two of its date, name and
+    // amount, the closest first (same-day $500 ad charges for two clients
+    // pair by name) -- remembered under the new row too, so it's noted
+    // once. Null when the row is new.
+    /** @return array{line: string, record: Model}|null */
+    private function editedFrom(array $r, string $key, array &$stale): ?array
+    {
+        $cents = $this->cents($r['amount_after_tax']);
+        $name = $this->norm($r['name']);
+        $best = null;
+        $bestScore = 1;
+        foreach ($stale as $k => $old) {
+            if ($old['matched']) {
+                continue;
+            }
+            // Two of the three make a match; the closest wins (name counts
+            // most, then date, then amount).
+            $same = [$old['name'] === $name, $old['date'] === $r['date'], $old['cents'] === $cents];
+            $score = $same[0] * 4 + $same[1] * 2 + $same[2];
+            if (array_sum($same) >= 2 && $score > $bestScore) {
+                [$best, $bestScore] = [$k, $score];
+            }
+        }
+        if ($best === null) {
+            return null;
+        }
+        $stale[$best]['matched'] = true;
+        $this->records->remember($key, $stale[$best]['record']);
+
+        return $stale[$best];
     }
 
     // The receipt for a Bonsai expense row, as the expense's receipt_path
@@ -524,7 +661,8 @@ class BonsaiImport
     {
         foreach ($invoiceRows as $row) {
             if (in_array($row['payment_method'], ['credit_card', 'ach_transfer'], true)) {
-                $this->bonsaiFees[$row['invoice_number']] = $this->cents($row['paid_amount']) - $this->cents($row['paid_amount_after_fees']);
+                // Every fee under the number: Bonsai has reused a number or two.
+                $this->bonsaiFees[$row['invoice_number']][] = $this->cents($row['paid_amount']) - $this->cents($row['paid_amount_after_fees']);
             }
         }
     }
@@ -541,7 +679,9 @@ class BonsaiImport
             $label = "#{$inv['invoice_number']} {$inv['issued_date']} ".($row['client_or_company_name'] ?? '').' '.($row['contractor_project_name'] ?? '')." \${$inv['total_amount']}";
             $key = "invoice:{$inv['bonsai_id']}";
             if ($this->records->has($key)) {
-                $this->report->count('Invoices already imported (skipped)');
+                $this->catchUp
+                    ? $this->catchUpInvoice($this->records->find($key, Invoice::class), $row, $label)
+                    : $this->report->count('Invoices already imported (skipped)');
 
                 continue;
             }
@@ -622,6 +762,45 @@ class BonsaiImport
             $this->lastInvoiced[$projectKey] = $inv['issued_date'];
             $this->lastInvoicedByCompany[$company->id] = max($this->lastInvoicedByCompany[$company->id] ?? '', $inv['issued_date']);
         }
+
+        // Catching up: open invoices here that Bonsai no longer lists at all.
+        if ($this->catchUp) {
+            $listed = array_flip(array_map(fn ($inv) => "invoice:{$inv['bonsai_id']}", $invoices));
+            foreach (array_keys($this->records->withPrefix('invoice:')) as $key) {
+                $invoice = isset($listed[$key]) ? null : $this->records->find($key, Invoice::class);
+                if ($invoice?->status === 'sent') {
+                    $this->report->review('Open here, but no longer outstanding in Bonsai (deleted or voided there?)', "#{$invoice->invoice_number} {$invoice->issued_on?->toDateString()} {$invoice->company?->name} \$".number_format($invoice->total(), 2));
+                }
+            }
+        }
+    }
+
+    // Catching up on an invoice already here: Bonsai has taken its payment
+    // since (recorded as the import records one), or it's open here but no
+    // longer in Bonsai, or its total changed there.
+    private function catchUpInvoice(?Invoice $invoice, ?array $row, string $label): void
+    {
+        if (! $invoice) {
+            $this->report->count('Invoices already imported, since deleted here (skipped)');
+
+            return;
+        }
+        if ($invoice->status === 'sent' && (! $row || ! in_array($row['status'], BonsaiRules::INVOICE_STATUSES, true))) {
+            $this->report->review('Open here, but no longer outstanding in Bonsai (deleted or voided there?)', $label);
+
+            return;
+        }
+        if ($invoice->status === 'sent' && abs(Money::toCents($invoice->total()) - $this->cents($row['total_amount'])) > 1) {
+            $this->report->review('Total changed in Bonsai since the last import', "{$label} → app ".number_format($invoice->total(), 2));
+        }
+        if ($row && $row['status'] === 'paid' && $invoice->status === 'sent' && ! $invoice->payments()->exists() && $this->cents($row['total_amount']) > 0) {
+            $this->payment($invoice, $row, $this->cents($row['total_amount']), $label);
+            $invoice->update(['status' => 'paid', 'collecting_in_bonsai' => false]);
+            $this->report->count('Paid in Bonsai since the last import');
+
+            return;
+        }
+        $this->report->count('Invoices already imported (skipped)');
     }
 
     /** @return list<InvoiceItem> */
