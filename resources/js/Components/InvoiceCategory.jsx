@@ -57,7 +57,9 @@ export function RepeatIcon({ invoice }) {
     if (!series) return null;
     const every = series.repeat === 'yearly' ? 'every year' : 'every month';
     const next = series.next_repeat_on ? ` · next ${formatDate(series.next_repeat_on.slice(0, 10))}` : '';
-    const label = series === invoice ? `Repeats ${every}${next}` : `From repeating invoice #${series.invoice_number}, ${every}${next}`;
+    const label = series !== invoice
+        ? `From repeating invoice #${series.invoice_number}, ${every}${next}`
+        : invoice.status === 'draft' ? `Repeats ${every} once sent` : `Repeats ${every}${next}`;
     return (
         <span className="repeat-icon" title={label} aria-label={label} role="img">
             <ArrowsClockwise weight="bold" />

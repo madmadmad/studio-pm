@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 // that "Show earlier months" widens three at a time. The short, actionable
 // views (Draft, Outstanding, Overdue) always list everything, and so does
 // Repeating: one row per repeating invoice (the one holding the repeat),
-// soonest next copy first. The figures across the top are over every
+// soonest next first -- a draft's next is its own issue date. The figures across the top are over every
 // invoice, whatever's listed.
 class InvoiceList
 {
@@ -102,7 +102,8 @@ class InvoiceList
             // A copy's series, for its repeat icon.
             ->with('repeatedFrom:id,invoice_number,repeat,next_repeat_on')
             ->withExists(['invoiceSends as has_pending_scheduled_send' => fn ($q) => $q->where('type', 'email')->where('status', 'scheduled')])
-            ->when($this->status === 'repeating', fn (Builder $q) => $q->orderBy('next_repeat_on'))
+            // Soonest first: a draft goes out first on its issue date.
+            ->when($this->status === 'repeating', fn (Builder $q) => $q->orderByRaw("case when status = 'draft' then issued_on else next_repeat_on end"))
             ->orderByDesc('issued_on')
             ->orderByDesc('invoice_number');
 

@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\CreateInvoiceDraftTool;
 use App\Mcp\Tools\CreateProposalDraftTool;
 use App\Mcp\Tools\CreateSubtaskTool;
 use App\Mcp\Tools\CreateTaskTool;
@@ -21,7 +22,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 // The studio app for Claude (routes/ai.php): read projects, clients,
 // contacts, tasks and unbilled time; create and update tasks, log time and
-// save proposal drafts -- as the signed-in staff member, within their
+// save proposal and invoice drafts -- as the signed-in staff member, within their
 // permissions. Nothing here sends, accepts, emails or deletes anything.
 #[Name('Madhouse Studio')]
 #[Version('1.0.0')]
@@ -29,7 +30,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 The studio's project-management app: clients (companies) and their contacts, projects, tasks, time tracking and proposals. You act as the signed-in staff member and see only what they can.
 - Look things up first: list_projects / get_project, list_companies, list_contacts, list_tasks. Use the IDs they return.
 - create_task (optionally with subtasks), create_subtask, update_task, update_subtask and log_time change the app straight away; confirm details with the user when unsure (which project, how many hours, which day).
-- create_proposal_draft only saves a draft for the team to review and send in the app. Nothing here sends, accepts or emails proposals or invoices, or deletes anything.
+- create_proposal_draft and create_invoice_draft only save a draft for the team to review and send in the app. A repeating invoice (hosting) is a draft with repeat set, issued on the date the client should next be billed; it starts repeating once sent in the app. Nothing here sends, accepts or emails proposals or invoices, or deletes anything.
 - Every result has a url back into the app; share it.
 TEXT)]
 class StudioServer extends Server
@@ -47,6 +48,7 @@ class StudioServer extends Server
         UpdateSubtaskTool::class,
         LogTimeTool::class,
         CreateProposalDraftTool::class,
+        CreateInvoiceDraftTool::class,
     ];
 
     protected array $resources = [];

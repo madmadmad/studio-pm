@@ -226,8 +226,9 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
     // a divider per month -- unless they're sorted by due date, which runs
     // across months (only where the whole list is here to sort).
     const query = (filters.q ?? '').trim();
-    // Repeating keeps the server's order (soonest next copy first), with
-    // how often and when next in place of the dates, and no month dividers.
+    // Repeating keeps the server's order (soonest next first), with how
+    // often and when next in place of the dates, and no month dividers. A
+    // draft's next is its own issue date: it goes out first then.
     const repeating = filter === 'repeating';
     const canSortByDue = UNWINDOWED.includes(filter) && !repeating;
     const sortByDue = canSortByDue ? dueSort : null;
@@ -489,7 +490,7 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                                         {repeating ? (
                                             <>
                                                 <td className="table__cell--muted table__secondary">{invoice.repeat === 'yearly' ? 'Yearly' : 'Monthly'}</td>
-                                                <td className="table__cell--muted table__secondary">{formatShortDate(invoice.next_repeat_on?.slice(0, 10))}</td>
+                                                <td className="table__cell--muted table__secondary">{formatShortDate(invoice.status === 'draft' ? invoice.issued_on : invoice.next_repeat_on?.slice(0, 10))}</td>
                                             </>
                                         ) : (
                                             <>

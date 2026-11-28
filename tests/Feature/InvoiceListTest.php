@@ -86,6 +86,11 @@ class InvoiceListTest extends TestCase
 
         $listed = collect($response->viewData('page')['props']['invoices']);
         $this->assertSame([$monthly->id, $yearly->id], $listed->pluck('id')->all());
+
+        // A draft set up ahead goes out first on its issue date: it sorts by that.
+        $draft = $this->invoice('2026-11-01', 'draft', ['repeat' => 'yearly', 'next_repeat_on' => '2027-11-01']);
+        $order = collect($this->page(['status' => 'repeating'])->viewData('page')['props']['invoices'])->pluck('id')->all();
+        $this->assertSame([$draft->id, $monthly->id, $yearly->id], $order);
         $response->assertInertia(fn ($page) => $page->where('hasEarlier', false));
 
         // On the main list, a copy carries its series for the repeat icon.

@@ -22,6 +22,12 @@ class CreateRepeatInvoices extends Command
     {
         Invoice::query()
             ->whereNotNull('repeat')
+            // One set up ahead and never sent (a draft made through Claude)
+            // starts its series only once it's sent -- or on its way: an
+            // email send stays a draft until it's delivered.
+            ->where(fn ($q) => $q->whereNotNull('sent_at')->orWhereHas('invoiceSends', fn ($s) => $s
+                ->whereIn('type', [InvoiceSend::TYPE_EMAIL, InvoiceSend::TYPE_LINK])
+                ->whereNotIn('status', [InvoiceSend::STATUS_CANCELLED, InvoiceSend::STATUS_FAILED])))
             ->whereDate('next_repeat_on', '<=', today())
             ->with('items', 'company')
             ->each(function (Invoice $series) {
