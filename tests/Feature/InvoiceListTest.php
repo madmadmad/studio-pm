@@ -74,6 +74,25 @@ class InvoiceListTest extends TestCase
         $response->assertInertia(fn ($page) => $page->where('hasEarlier', true)->where('filters.months', 3));
     }
 
+    public function test_repeating_lists_each_repeating_invoice_soonest_next_first(): void
+    {
+        $yearly = $this->invoice('2025-12-01', 'paid', ['repeat' => 'yearly', 'next_repeat_on' => '2026-12-01']);
+        $monthly = $this->invoice('2026-10-05', 'sent', ['repeat' => 'monthly', 'next_repeat_on' => '2026-11-05']);
+        // A copy is an ordinary invoice: listed in its month, not here.
+        $copy = $this->invoice('2026-10-05', 'sent', ['repeated_from_id' => $monthly->id]);
+        $this->invoice('2026-10-08');
+
+        $response = $this->page(['status' => 'repeating']);
+
+        $listed = collect($response->viewData('page')['props']['invoices']);
+        $this->assertSame([$monthly->id, $yearly->id], $listed->pluck('id')->all());
+        $response->assertInertia(fn ($page) => $page->where('hasEarlier', false));
+
+        // On the main list, a copy carries its series for the repeat icon.
+        $row = collect($this->page()->viewData('page')['props']['invoices'])->firstWhere('id', $copy->id);
+        $this->assertSame($monthly->invoice_number, $row['repeated_from']['invoice_number']);
+    }
+
     public function test_show_earlier_months_adds_three_more(): void
     {
         $months = collect(range(1, 7))->map(fn ($m) => $this->invoice(sprintf('2026-%02d-15', $m)));

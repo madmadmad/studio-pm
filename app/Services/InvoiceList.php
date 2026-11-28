@@ -13,14 +13,16 @@ use Illuminate\Support\Carbon;
 // only what it shows: filtered by status, category and search, and -- for
 // the long views (All, Paid) -- a window of whole months, newest first,
 // that "Show earlier months" widens three at a time. The short, actionable
-// views (Draft, Outstanding, Overdue) always list everything. The figures
-// across the top are over every invoice, whatever's listed.
+// views (Draft, Outstanding, Overdue) always list everything, and so does
+// Repeating: one row per repeating invoice (the one holding the repeat),
+// soonest next copy first. The figures across the top are over every
+// invoice, whatever's listed.
 class InvoiceList
 {
-    public const STATUSES = ['all', 'draft', 'outstanding', 'overdue', 'paid'];
+    public const STATUSES = ['all', 'draft', 'outstanding', 'overdue', 'paid', 'repeating'];
 
     // The views that list everything rather than a window of months.
-    public const UNWINDOWED = ['draft', 'outstanding', 'overdue'];
+    public const UNWINDOWED = ['draft', 'outstanding', 'overdue', 'repeating'];
 
     public string $status;
 
@@ -68,6 +70,8 @@ class InvoiceList
             'outstanding' => $query->where('status', 'sent'),
             'overdue' => $query->where('status', 'sent')->whereNotNull('due_on')->where('due_on', '<', self::today()),
             'paid' => $query->where('status', 'paid'),
+            // The invoices holding a repeat; their copies are ordinary invoices.
+            'repeating' => $query->whereNotNull('repeat'),
             default => null,
         };
 
@@ -95,7 +99,10 @@ class InvoiceList
     {
         $query = $this->filtered()
             ->with(['items', 'company', 'project:id,name', 'payments:id,invoice_id,amount,paid_at', 'refunds:id,invoice_id,amount'])
+            // A copy's series, for its repeat icon.
+            ->with('repeatedFrom:id,invoice_number,repeat,next_repeat_on')
             ->withExists(['invoiceSends as has_pending_scheduled_send' => fn ($q) => $q->where('type', 'email')->where('status', 'scheduled')])
+            ->when($this->status === 'repeating', fn (Builder $q) => $q->orderBy('next_repeat_on'))
             ->orderByDesc('issued_on')
             ->orderByDesc('invoice_number');
 

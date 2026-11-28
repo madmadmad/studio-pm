@@ -28,17 +28,19 @@ import { useReadOnly } from '../../lib/permissions';
 
 // The list's filter pills, by the status each row's badge shows: drafts
 // include ones with a send scheduled; outstanding is sent and unpaid,
-// overdue or not. The server does the filtering (App\Services\InvoiceList);
+// overdue or not; Repeating is one row per repeating invoice, soonest next
+// copy first. The server does the filtering (App\Services\InvoiceList);
 // All and Paid list a few months at a time, the rest everything -- so only
-// those can be sorted by due date.
+// those (Repeating aside) can be sorted by due date.
 const STATUS_FILTERS = [
     { value: 'all', label: 'All' },
     { value: 'draft', label: 'Draft' },
     { value: 'outstanding', label: 'Outstanding' },
     { value: 'overdue', label: 'Overdue' },
     { value: 'paid', label: 'Paid' },
+    { value: 'repeating', label: 'Repeating' },
 ];
-const UNWINDOWED = ['draft', 'outstanding', 'overdue'];
+const UNWINDOWED = ['draft', 'outstanding', 'overdue', 'repeating'];
 const MONTHS_STEP = 3;
 const SEARCH_DELAY_MS = 300;
 
@@ -224,14 +226,19 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
     // a divider per month -- unless they're sorted by due date, which runs
     // across months (only where the whole list is here to sort).
     const query = (filters.q ?? '').trim();
-    const canSortByDue = UNWINDOWED.includes(filter);
+    // Repeating keeps the server's order (soonest next copy first), with
+    // how often and when next in place of the dates, and no month dividers.
+    const repeating = filter === 'repeating';
+    const canSortByDue = UNWINDOWED.includes(filter) && !repeating;
     const sortByDue = canSortByDue ? dueSort : null;
-    const visibleInvoices = sortByDue
-        ? [...invoices].sort((a, b) => (sortByDue === 'asc' ? 1 : -1) * (new Date(a.due_on) - new Date(b.due_on)))
-        : [...invoices].sort((a, b) => issuedMonth(b).localeCompare(issuedMonth(a))
-            || String(b.issued_on).localeCompare(String(a.issued_on))
-            || b.invoice_number - a.invoice_number);
-    const monthTotals = sortByDue ? {} : totalsByMonth(visibleInvoices);
+    const visibleInvoices = repeating
+        ? invoices
+        : sortByDue
+            ? [...invoices].sort((a, b) => (sortByDue === 'asc' ? 1 : -1) * (new Date(a.due_on) - new Date(b.due_on)))
+            : [...invoices].sort((a, b) => issuedMonth(b).localeCompare(issuedMonth(a))
+                || String(b.issued_on).localeCompare(String(a.issued_on))
+                || b.invoice_number - a.invoice_number);
+    const monthTotals = sortByDue || repeating ? {} : totalsByMonth(visibleInvoices);
 
     function toggleDueSort() {
         setDueSort((current) => (current === 'asc' ? 'desc' : current === 'desc' ? null : 'asc'));
@@ -443,16 +450,16 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                 {!hasInvoices ? (
                     <EmptyState text="No invoices yet." />
                 ) : visibleInvoices.length === 0 ? (
-                    <EmptyState text={query ? `No invoices match "${query}".` : 'No invoices match this filter.'} />
+                    <EmptyState text={query ? `No invoices match "${query}".` : repeating ? 'No repeating invoices yet. Turn on Repeat in an invoice to add one here.' : 'No invoices match this filter.'} />
                 ) : (
                     <table className="table">
                         <thead>
                             <tr>
                                 <th>#</th>
                                 <th>Client</th>
-                                <th className="table__secondary">Issued</th>
+                                <th className="table__secondary">{repeating ? 'Repeats' : 'Issued'}</th>
                                 <th className="table__secondary">
-                                    {canSortByDue ? (
+                                    {repeating ? 'Next' : canSortByDue ? (
                                         <button onClick={toggleDueSort} className="table__sort">
                                             Due
                                             {sortByDue && <span className="table__sort-indicator">{sortByDue === 'asc' ? '↑' : '↓'}</span>}
@@ -467,7 +474,7 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                         <tbody ref={rowsRef}>
                             {visibleInvoices.map((invoice, index) => (
                                 <Fragment key={invoice.id}>
-                                    {!sortByDue && (index === 0 || issuedMonth(visibleInvoices[index - 1]) !== issuedMonth(invoice)) && (
+                                    {!sortByDue && !repeating && (index === 0 || issuedMonth(visibleInvoices[index - 1]) !== issuedMonth(invoice)) && (
                                         <InvoiceMonth key={`month-${issuedMonth(invoice)}`} month={issuedMonth(invoice)} totals={monthTotals[issuedMonth(invoice)]} />
                                     )}
                                     <tr onClick={(e) => visitRow(e, null, { onOpen: () => openInvoice(invoice.id) })} className="table__row--link">
@@ -479,8 +486,17 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                                                 <RepeatIcon invoice={invoice} />
                                             </div>
                                         </td>
-                                        <td className="table__cell--muted table__secondary">{formatShortDate(invoice.issued_on)}</td>
-                                        <td className="table__cell--muted table__secondary">{formatShortDate(invoice.due_on)}</td>
+                                        {repeating ? (
+                                            <>
+                                                <td className="table__cell--muted table__secondary">{invoice.repeat === 'yearly' ? 'Yearly' : 'Monthly'}</td>
+                                                <td className="table__cell--muted table__secondary">{formatShortDate(invoice.next_repeat_on?.slice(0, 10))}</td>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <td className="table__cell--muted table__secondary">{formatShortDate(invoice.issued_on)}</td>
+                                                <td className="table__cell--muted table__secondary">{formatShortDate(invoice.due_on)}</td>
+                                            </>
+                                        )}
                                         <td className="table__cell--numeric">{formatCurrency(invoiceTotal(invoice.items, invoice.surcharge, invoice.tax_rate))}</td>
                                         <td><InvoiceStatusBadge invoice={invoice} /></td>
                                         {/* On a phone the row opens the drawer, which has them all. */}

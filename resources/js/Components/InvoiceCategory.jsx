@@ -47,12 +47,17 @@ export function categoryFilters(invoices) {
     return [{ value: 'all', label: 'All' }, ...ordered.map((n) => ({ value: n, label: n }))];
 }
 
-// A repeating invoice (it sends a new copy every month or year), marked in
-// a list with a small icon; its tooltip says how often and when next.
+// A repeating invoice (it sends a new copy every month or year), or a copy
+// it made, marked in a list with a small icon; its tooltip says how often
+// and when next.
 export function RepeatIcon({ invoice }) {
-    if (!invoice.repeat) return null;
-    const every = invoice.repeat === 'yearly' ? 'every year' : 'every month';
-    const label = `Repeats ${every}${invoice.next_repeat_on ? ` · next ${formatDate(invoice.next_repeat_on.slice(0, 10))}` : ''}`;
+    // The invoice holding the repeat, or a copy it made (`repeated_from`,
+    // where the list loads it).
+    const series = invoice.repeat ? invoice : invoice.repeated_from?.repeat ? invoice.repeated_from : null;
+    if (!series) return null;
+    const every = series.repeat === 'yearly' ? 'every year' : 'every month';
+    const next = series.next_repeat_on ? ` · next ${formatDate(series.next_repeat_on.slice(0, 10))}` : '';
+    const label = series === invoice ? `Repeats ${every}${next}` : `From repeating invoice #${series.invoice_number}, ${every}${next}`;
     return (
         <span className="repeat-icon" title={label} aria-label={label} role="img">
             <ArrowsClockwise weight="bold" />
