@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Casts\UtcDateTime;
 use App\Enums\PaymentTerms;
 use App\Services\PushAlerts;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Support\StripeStatus;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,12 +41,50 @@ class Invoice extends Model
         'repeat_cc' => 'array',
     ];
 
+    // The app's own invoices number from here up; Bonsai's imported ones
+    // (1000-1999) keep their numbers below.
+    public const FIRST_NUMBER = 2000;
+
+    // How many times a new invoice tries the next number when another took
+    // its number at the same moment.
+    private const NUMBER_ATTEMPTS = 5;
+
+    // Whether this invoice's number was picked here (not given).
+    private bool $numberedHere = false;
+
     protected static function booted(): void
     {
         static::creating(function (Invoice $invoice) {
             $invoice->public_token ??= Str::random(40);
-            $invoice->invoice_number ??= (static::max('invoice_number') ?? 999) + 1;
+            if ($invoice->invoice_number === null) {
+                $invoice->invoice_number = static::nextNumber();
+                $invoice->numberedHere = true;
+            }
         });
+    }
+
+    // The next free number: one past the highest, never below FIRST_NUMBER.
+    public static function nextNumber(): int
+    {
+        return max((int) static::max('invoice_number') + 1, self::FIRST_NUMBER);
+    }
+
+    // Invoice numbers are unique (the column's index says so too). Two saved
+    // at the same moment can pick the same number: the second then takes
+    // the next one rather than failing. A number that was given is never
+    // changed.
+    protected function performInsert(Builder $query)
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return parent::performInsert($query);
+            } catch (UniqueConstraintViolationException $e) {
+                if (! $this->numberedHere || $attempt >= self::NUMBER_ATTEMPTS || ! str_contains($e->getMessage(), 'invoice_number')) {
+                    throw $e;
+                }
+                $this->invoice_number = max(static::nextNumber(), $this->invoice_number + 1);
+            }
+        }
     }
 
     // Everything the invoice detail view shows -- the standalone page
