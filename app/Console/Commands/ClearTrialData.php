@@ -11,14 +11,15 @@ use Illuminate\Support\Facades\Storage;
 // Empties the app of the work entered while trying it out -- clients,
 // projects, proposals, invoices, expenses, the ledger -- and keeps the
 // setup: super admin accounts, services, studio settings, categories,
-// taxes and the chart of accounts. For a clean slate before (and between
-// rehearsals of) the Bonsai import.
+// taxes, project tags and the chart of accounts. For a clean slate before
+// (and between rehearsals of) the Bonsai import. Team members' accounts go
+// too, unless --keep-team.
 //
 // Shows what it would delete; --force deletes it. Refuses on a production
 // environment unless --production is given too.
 class ClearTrialData extends Command
 {
-    protected $signature = 'app:clear-trial-data {--force : Delete, rather than show what would go} {--production : Allow it where APP_ENV is production}';
+    protected $signature = 'app:clear-trial-data {--force : Delete, rather than show what would go} {--production : Allow it where APP_ENV is production} {--keep-team : Keep team members\' accounts (their project assignments still go)}';
 
     protected $description = 'Delete the trial clients, projects, invoices, expenses and ledger, keeping settings, services and the chart of accounts';
 
@@ -30,7 +31,7 @@ class ClearTrialData extends Command
         'payments', 'transactions', 'invoice_sends', 'invoice_items', 'invoices',
         'proposal_items', 'proposals',
         'time_entries', 'task_files', 'project_files', 'subtasks', 'tasks', 'schedule_items', 'notes',
-        'project_favorites', 'project_user', 'projects',
+        'project_favorites', 'project_user', 'project_tag', 'projects',
         'contact_magic_links', 'contacts', 'companies',
         'notifications', 'jobs', 'job_batches', 'failed_jobs',
         // What the Bonsai import brought in, so it can bring it in again.
@@ -45,7 +46,7 @@ class ClearTrialData extends Command
             return self::FAILURE;
         }
 
-        $teamIds = DB::table('users')->where('role', '!=', 'super_admin')->pluck('id');
+        $teamIds = $this->option('keep-team') ? collect() : DB::table('users')->where('role', '!=', 'super_admin')->pluck('id');
         $counts = collect(self::TABLES)
             ->filter(fn (string $table) => Schema::hasTable($table))
             ->mapWithKeys(fn (string $table) => [$table => DB::table($table)->count()])
@@ -55,7 +56,7 @@ class ClearTrialData extends Command
             ...$counts->map(fn (int $count, string $table) => [$table, $count])->values(),
             ['users (team members)', $teamIds->count()],
         ]);
-        $this->line('Kept: super admin accounts, services, studio settings, categories, taxes, the chart of accounts.');
+        $this->line('Kept: '.($this->option('keep-team') ? 'every user account' : 'super admin accounts').', services, studio settings, categories, taxes, project tags, the chart of accounts.');
 
         if (! $this->option('force')) {
             $this->info('Nothing deleted. Run again with --force to delete these.');

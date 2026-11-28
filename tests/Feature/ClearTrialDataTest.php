@@ -7,6 +7,9 @@ use App\Models\Company;
 use App\Models\Expense;
 use App\Models\JournalEntry;
 use App\Models\Service;
+use App\Models\Tag;
+use App\Models\Todo;
+use App\Models\TodoCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -60,6 +63,26 @@ class ClearTrialDataTest extends TestCase
         $this->assertSame(1, Service::count());
         $this->assertSame($accounts, Account::count());
         Storage::disk(config('filesystems.private_disk'))->assertMissing('expense-receipts/r.pdf');
+    }
+
+    public function test_keep_team_keeps_every_account_and_their_to_dos(): void
+    {
+        [, $member] = $this->trialData();
+        $group = TodoCategory::forceCreate(['user_id' => $member->id, 'name' => 'This week', 'color' => '#2F6FDB', 'position' => 0]);
+        Todo::forceCreate(['user_id' => $member->id, 'title' => 'Call the printer', 'todo_category_id' => $group->id, 'position' => 0]);
+        $project = Company::create(['name' => 'Birch Bakery'])->projects()->create(['name' => 'Rebrand']);
+        $project->tags()->attach(Tag::first()->id);
+        $project->users()->attach($member->id, ['assigned_at' => now()]);
+
+        $this->artisan('app:clear-trial-data --force --keep-team')->assertSuccessful();
+
+        $this->assertNotNull($member->fresh(), 'team members stay');
+        $this->assertSame(['Call the printer'], Todo::where('user_id', $member->id)->pluck('title')->all());
+        $this->assertSame($group->id, Todo::where('user_id', $member->id)->value('todo_category_id'));
+        $this->assertDatabaseCount('project_user', 0);
+        // The tags are setup and stay; the projects' tagging goes with them.
+        $this->assertSame(10, Tag::count());
+        $this->assertDatabaseCount('project_tag', 0);
     }
 
     public function test_it_refuses_on_production_without_the_flag(): void
