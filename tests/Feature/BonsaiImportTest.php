@@ -115,6 +115,27 @@ class BonsaiImportTest extends TestCase
         $this->assertSame(Payment::count(), Transaction::count());
     }
 
+    public function test_a_future_invoice_bonsai_shows_as_sent_is_left_out(): void
+    {
+        // #1004, a 2027 hosting renewal, un-marked paid in Bonsai: outstanding.
+        $dir = base_path('tests/Fixtures/bonsai');
+        $csv = tempnam(sys_get_temp_dir(), 'invoices-');
+        $items = tempnam(sys_get_temp_dir(), 'items-');
+        file_put_contents($csv, str_replace('scheduled,100.0', 'outstanding,100.0', file_get_contents("{$dir}/invoices.csv")));
+        file_put_contents($items, str_replace('"status": "scheduled"', '"status": "outstanding"', file_get_contents("{$dir}/items.jsonl")));
+
+        try {
+            $report = app(BonsaiImport::class)->run("{$dir}/expenses.csv", $csv, $items, '2025-01-01', true);
+        } finally {
+            @unlink($csv);
+            @unlink($items);
+        }
+
+        $this->assertCount(1, $report->skipped['Issued in the future (not billed yet)']);
+        $this->assertArrayNotHasKey('Invoice scheduled in Bonsai', $report->skipped);
+        $this->assertFalse(Invoice::where('issued_on', '2027-03-09')->exists());
+    }
+
     public function test_a_reused_invoice_number_keeps_it_as_a_reference(): void
     {
         $this->import();

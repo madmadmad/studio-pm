@@ -560,6 +560,13 @@ class BonsaiImport
 
                 continue;
             }
+            // A future renewal Bonsai shows as sent (e.g. one un-marked paid):
+            // not billed yet. Repeating invoices are set up here instead.
+            if ($inv['issued_date'] > today()->toDateString() && $row['status'] !== 'paid') {
+                $this->report->skip('Issued in the future (not billed yet)', $label);
+
+                continue;
+            }
 
             $company = $this->companiesByBonsai[$inv['company_id']];
             $projectName = trim($row['contractor_project_name']);
