@@ -79,6 +79,8 @@ class BonsaiRules
     // link), with why.
     public const SKIP_EXPENSES = [
         '5767491' => 'Second copy of the ICHRA premium of 2025-02-21 (the bank paid it once)',
+        // Bill, 2026-11-28: the August 27 copy can't be deleted in Bonsai.
+        '7662896' => 'Second copy of Luettke Studio\'s $250 of 2026-08-27 (the bank paid it once)',
     ];
 
     // How long after an invoice's date an expense can still be on it.
