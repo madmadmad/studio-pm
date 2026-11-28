@@ -1,0 +1,112 @@
+[
+ {
+  "project": {
+   "id": 501,
+   "title": "Acme Digital Advertising",
+   "client_or_company_name": "Acme Co",
+   "status": "archived",
+   "archived_date": "2026-11-28T14:00:00.000Z",
+   "board_card_group": {
+    "name": "Finished"
+   },
+   "company_tags": [
+    {
+     "id": 9000,
+     "name": "Digital Marketing",
+     "color": "#880e4f",
+     "tag_type": "project"
+    }
+   ]
+  }
+ },
+ {
+  "project": {
+   "id": 502,
+   "title": "Acme Hosting",
+   "client_or_company_name": "Acme Co",
+   "status": "active",
+   "archived_date": null,
+   "board_card_group": {
+    "name": "Hosting"
+   },
+   "company_tags": [
+    {
+     "id": 9000,
+     "name": "Hosting",
+     "color": "#03a9f4",
+     "tag_type": "project"
+    }
+   ]
+  }
+ },
+ {
+  "project": {
+   "id": 503,
+   "title": "Acme Website Maintenance",
+   "client_or_company_name": "Acme Co",
+   "status": "active",
+   "archived_date": null,
+   "board_card_group": {
+    "name": "Ongoing"
+   },
+   "company_tags": [
+    {
+     "id": 9000,
+     "name": "Website Maintenance",
+     "color": "#4db6ac",
+     "tag_type": "project"
+    },
+    {
+     "id": 9001,
+     "name": "Website",
+     "color": "#0d47a1",
+     "tag_type": "project"
+    }
+   ]
+  }
+ },
+ {
+  "project": {
+   "id": 600,
+   "title": "Brochure",
+   "client_or_company_name": "ACME Co.",
+   "status": "active",
+   "archived_date": null,
+   "board_card_group": {
+    "name": "Proposal Sent"
+   },
+   "company_tags": [
+    {
+     "id": 9000,
+     "name": "Packaging",
+     "color": "#123abc",
+     "tag_type": "project"
+    }
+   ]
+  }
+ },
+ {
+  "project": {
+   "id": 601,
+   "title": "Old Campaign",
+   "client_or_company_name": "Zed Corp",
+   "status": "archived",
+   "archived_date": "2025-03-01T10:00:00.000Z",
+   "board_card_group": {
+    "name": "Ongoing"
+   },
+   "company_tags": []
+  }
+ },
+ {
+  "project": {
+   "id": 602,
+   "title": "Test Project",
+   "client_or_company_name": "Sample Client",
+   "status": "archived",
+   "archived_date": "2026-11-28T14:39:19.740Z",
+   "board_card_group": null,
+   "company_tags": []
+  }
+ }
+]

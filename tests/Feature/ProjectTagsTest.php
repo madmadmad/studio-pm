@@ -15,7 +15,7 @@ class ProjectTagsTest extends TestCase
     public function test_the_studios_bonsai_tags_are_there_to_start(): void
     {
         $this->assertSame(10, Tag::count());
-        $this->assertSame('#1F4A9E', Tag::where('name', 'Website')->value('color'));
+        $this->assertSame('#0D47A1', Tag::where('name', 'Website')->value('color'));
     }
 
     public function test_settings_adds_renames_recolors_and_removes_tags(): void

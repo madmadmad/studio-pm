@@ -10,18 +10,18 @@ use Illuminate\Support\Facades\Schema;
 // the ledger). Starts with the studio's tags from Bonsai.
 return new class extends Migration
 {
-    // The tags and colors from Bonsai's project list.
+    // The tags and their colors in Bonsai (its project list's company_tags).
     private const BONSAI_TAGS = [
-        'Brand' => '#C8413A',
-        'Collateral' => '#D3DE5A',
-        'Digital Marketing' => '#7E1B4E',
-        'Environmental' => '#9A7DCB',
-        'Hosting' => '#4FA8EC',
-        'Messaging' => '#4F8F45',
-        'Project Management' => '#F3A43B',
-        'Social Media' => '#E8873A',
-        'Website' => '#1F4A9E',
-        'Website Maintenance' => '#6DB5AC',
+        'Brand' => '#D32F2F',
+        'Collateral' => '#CDDC39',
+        'Digital Marketing' => '#880E4F',
+        'Environmental' => '#9575CD',
+        'Hosting' => '#03A9F4',
+        'Messaging' => '#388E3C',
+        'Project Management' => '#FFA000',
+        'Social Media' => '#F57C00',
+        'Website' => '#0D47A1',
+        'Website Maintenance' => '#4DB6AC',
     ];
 
     public function up(): void
