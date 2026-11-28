@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\PlaidItem;
 use App\Models\StudioProfile;
+use App\Models\Tag;
 use App\Services\EmailTemplates;
 use App\Services\PlaidClient;
 use Inertia\Inertia;
@@ -38,6 +39,8 @@ class SettingsPageController extends Controller
             // Bank feeds, and whether Plaid's keys are in .env at all.
             'plaidItems' => PlaidItem::orderBy('institution_name')->get(),
             'plaidConfigured' => app(PlaidClient::class)->isConfigured(),
+            // Project tags, each with how many projects have it.
+            'tags' => Tag::withCount('projects')->orderBy('name')->get(),
         ]);
     }
 }

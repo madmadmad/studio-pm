@@ -48,11 +48,17 @@ class ProjectController extends Controller
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $project->company_id)],
             'team_names' => ['sometimes', 'array'],
             'team_names.*' => ['string', 'max:255'],
+            // Its tags, the whole set (any left out come off).
+            'tag_ids' => ['sometimes', 'array'],
+            'tag_ids.*' => ['integer', 'exists:tags,id'],
         ]);
 
-        $project->update($data);
+        $project->update(collect($data)->except('tag_ids')->all());
+        if (array_key_exists('tag_ids', $data)) {
+            $project->tags()->sync($data['tag_ids']);
+        }
 
-        return $project;
+        return $project->load('tags');
     }
 
     public function destroy(Project $project)

@@ -32,6 +32,12 @@ class Project extends Model
         return $this->belongsToMany(User::class, 'project_favorites')->withTimestamps();
     }
 
+    // Its tags (Brand, Website...), in name order.
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->orderBy('name');
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)

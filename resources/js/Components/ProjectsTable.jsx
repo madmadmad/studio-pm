@@ -6,6 +6,7 @@ import UnreadCount from './UnreadCount';
 import { api } from '../lib/api';
 import { visitRow } from '../lib/rowLink';
 import { useListMotion } from '../lib/listMotion';
+import { TagChips } from './ProjectTags';
 
 // The project list, shared by the Projects page and a client's page so the
 // two look and behave the same (the Client Hub home too). `showClient` adds
@@ -14,7 +15,8 @@ import { useListMotion } from '../lib/listMotion';
 // default). `canChangeStatus` shows the status dropdown (staff only);
 // `onChange` runs after a status change so the caller can reload its data.
 // `favorites` (useFavorites) adds a star before each name. A project's
-// `unread_messages` shows as a red count after its name.
+// `unread_messages` shows as a red count after its name. `showTags` adds
+// the Tags column (the Projects page).
 
 export const PROJECT_STATUS_OPTIONS = [
     { value: 'leads', label: 'Leads' },
@@ -32,7 +34,7 @@ function taskProgress(project) {
     return `${done}/${total} done`;
 }
 
-export default function ProjectsTable({ projects, showClient = true, hrefFor = (p) => `/projects/${p.id}`, canChangeStatus = true, onChange, favorites = null }) {
+export default function ProjectsTable({ projects, showClient = true, hrefFor = (p) => `/projects/${p.id}`, canChangeStatus = true, onChange, favorites = null, showTags = false }) {
     const [pendingStatus, setPendingStatus] = useState({});
     const rowsRef = useListMotion();
 
@@ -52,6 +54,7 @@ export default function ProjectsTable({ projects, showClient = true, hrefFor = (
                 <tr>
                     <th>Project</th>
                     {showClient && <th className="table__secondary">Client</th>}
+                    {showTags && <th className="table__secondary">Tags</th>}
                     <th className="table__secondary">Tasks</th>
                     <th>Status</th>
                 </tr>
@@ -74,6 +77,7 @@ export default function ProjectsTable({ projects, showClient = true, hrefFor = (
                                 </Link>
                             </td>
                         )}
+                        {showTags && <td className="table__secondary"><TagChips tags={project.tags} /></td>}
                         <td className="table__cell--muted table__secondary">{taskProgress(project)}</td>
                         <td>
                             <div className="table__group">

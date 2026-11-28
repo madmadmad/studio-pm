@@ -1,0 +1,125 @@
+// A project tag: its color as a dot, then its name (Components/ProjectTags).
+// `--tag-color` is set on each chip. As a toggle (the settings drawer's
+// picker), an unchosen tag is outlined and a chosen one tinted its color.
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    padding: var(--space-0-5) var(--space-2);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-xs);
+    white-space: nowrap;
+    color: var(--color-text);
+    background-color: var(--color-neutral-fill);
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius-base);
+
+    &__dot {
+        flex-shrink: 0;
+        width: var(--space-2);
+        height: var(--space-2);
+        background-color: var(--tag-color);
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 var(--border-width) color-mix(in srgb, var(--color-text) 15%, transparent); // a pale tag still has an edge
+    }
+
+    &--toggle {
+        padding: var(--space-1) var(--space-2);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-sm);
+        background-color: transparent;
+        border-color: var(--color-border);
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+
+        &:hover {
+            border-color: var(--color-border-strong);
+        }
+
+        &:focus-visible {
+            outline: var(--focus-ring-width) solid var(--color-focus-ring);
+            outline-offset: var(--focus-ring-offset);
+        }
+    }
+
+    &--on,
+    &--on:hover {
+        background-color: color-mix(in srgb, var(--tag-color) 16%, transparent);
+        border-color: var(--tag-color);
+    }
+}
+
+// Settings' tag list: each tag's color (a swatch that opens the system
+// picker), its name to rename in place, its project count and remove.
+.tag-setting {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    background-color: var(--color-surface-subtle);
+    border-radius: var(--radius-base);
+
+    &__swatch {
+        position: relative;
+        flex-shrink: 0;
+        width: var(--space-4);
+        height: var(--space-4);
+        background-color: var(--tag-color);
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 var(--border-width) color-mix(in srgb, var(--color-text) 15%, transparent);
+        cursor: pointer;
+
+        &:focus-within {
+            outline: var(--focus-ring-width) solid var(--color-focus-ring);
+            outline-offset: var(--focus-ring-offset);
+        }
+
+        input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            border: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+    }
+
+    &__name {
+        flex: 1;
+        min-width: 0;
+        padding: var(--space-1) var(--space-1-5);
+        font: inherit;
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-sm);
+        color: var(--color-text);
+        background: transparent;
+        border: var(--border-width) solid transparent;
+        border-radius: var(--radius-base);
+
+        &:hover {
+            border-color: var(--color-border);
+        }
+
+        &:focus {
+            background-color: var(--color-surface);
+            border-color: var(--color-border-strong);
+            outline: none;
+        }
+    }
+
+    &__count {
+        flex-shrink: 0;
+        font-size: var(--font-size-xs);
+        color: var(--color-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+}

@@ -41,6 +41,7 @@ import ProposalView from '../../Components/ProposalView';
 import { hasPermission } from '../../lib/permissions';
 import { useMessagePolling } from '../../lib/useMessagePolling';
 import SettingsSection from '../../Components/SettingsSection';
+import { TagChips, TagPicker } from '../../Components/ProjectTags';
 
 // The team isn't a tab: it opens in a drawer from the header (TeamDrawer).
 const ALL_TABS = ['Schedule', 'Tasks', 'Notes', 'Messages', 'Files', 'Time', 'Proposals', 'Billing', 'Expenses'];
@@ -89,15 +90,16 @@ function useDebouncedSave(save, delay = 600) {
     return { queue, flush, cancel };
 }
 
-// The project's settings, from the header's gear: name, status, contact,
-// PO number and description. Saved together on the button.
-function ProjectSettingsDrawer({ project, onClose }) {
+// The project's settings, from the header's gear: name, tags, status,
+// contact, PO number and description. Saved together on the button.
+function ProjectSettingsDrawer({ project, tags, onClose }) {
     const [form, setForm] = useState({
         name: project.name,
         status: project.status,
         contact_id: project.contact_id ? String(project.contact_id) : '',
         po_number: project.po_number ?? '',
         description: project.description ?? '',
+        tag_ids: (project.tags || []).map((t) => t.id),
     });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -118,6 +120,7 @@ function ProjectSettingsDrawer({ project, onClose }) {
                 contact_id: form.contact_id || null,
                 po_number: form.po_number.trim() || null,
                 description: form.description.trim() || null,
+                tag_ids: form.tag_ids,
             });
             reload();
             onClose();
@@ -136,6 +139,12 @@ function ProjectSettingsDrawer({ project, onClose }) {
                     <div className="section-label section-label--tight">Name</div>
                     <input required autoFocus {...field('name')} className="input input--xs" />
                 </div>
+                {tags.length > 0 && (
+                    <div className="drawer__section drawer__section--divided">
+                        <div className="section-label section-label--tight">Tags</div>
+                        <TagPicker tags={tags} value={form.tag_ids} onChange={(tag_ids) => setForm({ ...form, tag_ids })} />
+                    </div>
+                )}
                 <div className="form-grid drawer__section">
                     <div>
                         <div className="section-label section-label--tight">Status</div>
@@ -205,6 +214,11 @@ function ProjectSummary({ project, proposedHours }) {
                 <Field label="Status">
                     <div><ProjectStatusBadge project={project} /></div>
                 </Field>
+                {project.tags?.length > 0 && (
+                    <Field label="Tags">
+                        <div className="field-grid__value"><TagChips tags={project.tags} /></div>
+                    </Field>
+                )}
             </div>
             {project.description && <p className="project-overview__description page-section page-section--loose">{project.description}</p>}
 
@@ -2320,7 +2334,7 @@ function TeamDrawer({ project, canManageTeam, canEdit, assignableStaff, onClose 
     );
 }
 
-export default function ProjectsShow({ project, canManageTeam, canEdit, can = {}, assignableStaff, services, timeServices = [], proposedHours = 0 }) {
+export default function ProjectsShow({ project, canManageTeam, canEdit, can = {}, assignableStaff, services, timeServices = [], proposedHours = 0, tags = [] }) {
     const tabs = ALL_TABS.filter((t) => !TAB_PERMISSIONS[t] || can[TAB_PERMISSIONS[t]]);
     const [tab, setTab] = useRememberedTab('project-page-tab', tabs, { param: 'tab' });
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -2363,7 +2377,7 @@ export default function ProjectsShow({ project, canManageTeam, canEdit, can = {}
             {tab === 'Billing' && <BillingTab project={project} />}
             {tab === 'Expenses' && <ExpensesTab project={project} />}
 
-            {settingsOpen && <ProjectSettingsDrawer project={project} onClose={() => setSettingsOpen(false)} />}
+            {settingsOpen && <ProjectSettingsDrawer project={project} tags={tags} onClose={() => setSettingsOpen(false)} />}
             {teamOpen && (
                 <TeamDrawer
                     project={project}

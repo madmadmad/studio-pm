@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\Project;
 use App\Models\Proposal;
 use App\Models\Service;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\MessageVersion;
 use App\Services\UnreadMessages;
@@ -22,6 +23,8 @@ class ProjectPageController extends Controller
     {
         return Inertia::render('Projects/Index', [
             'projects' => static::boardProjects($request),
+            // For the tag filter.
+            'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
             // For New project.
             'companies' => $request->user()->hasPermission('manage_projects')
                 ? Company::with('contacts')->orderBy('name')->get(['id', 'name'])
@@ -63,9 +66,10 @@ class ProjectPageController extends Controller
         abort_unless($request->user()->hasPermission('all_projects'), 403);
 
         return Inertia::render('Projects/Index', [
-            'projects' => Project::where('status', 'archived')->with(['company', 'tasks'])->orderBy('name')->get()
+            'projects' => Project::where('status', 'archived')->with(['company', 'tasks', 'tags'])->orderBy('name')->get()
                 ->each(fn (Project $project) => $request->user()->hasPermission('invoices') ? null : $project->makeHidden('budget')),
             'companies' => [],
+            'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
             'archivedView' => true,
         ]);
     }
@@ -78,6 +82,7 @@ class ProjectPageController extends Controller
         $project->load([
             'company.contacts',
             'contact',
+            'tags',
             // `is_favorite`: whether the viewer has starred each task.
             'tasks' => fn ($q) => $q->withExists(['favoritedBy as is_favorite' => fn ($q) => $q->where('users.id', $request->user()->id)]),
             'tasks.subtasks',
@@ -134,6 +139,8 @@ class ProjectPageController extends Controller
             ],
             // The header's settings gear (name, status, contact, PO...).
             'canEdit' => $request->user()->can('manage', $project),
+            // Every tag, to pick from in the settings drawer.
+            'tags' => $request->user()->can('manage', $project) ? Tag::orderBy('name')->get(['id', 'name', 'color']) : [],
             // For the Hours remaining card: hours sold in accepted proposals.
             // Sent to everyone (proposals themselves are manager-only).
             'proposedHours' => $project->proposedHours(),
@@ -162,7 +169,7 @@ class ProjectPageController extends Controller
         $user = $request->user();
         $controller = new static;
 
-        $projects = Project::where('status', '!=', 'archived')->with(['company', 'tasks']);
+        $projects = Project::where('status', '!=', 'archived')->with(['company', 'tasks', 'tags']);
         $controller->scopeToRole($request, $projects);
         $controller->withFavorite($request, $projects);
         if ($starredOnly) {

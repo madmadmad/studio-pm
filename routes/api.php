@@ -47,6 +47,7 @@ use App\Http\Controllers\TaskFileController;
 use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\TaxController;
 use App\Http\Controllers\TimeEntryController;
+use App\Http\Controllers\TagController;
 use App\Http\Controllers\TodoCategoryController;
 use App\Http\Controllers\TodoController;
 use App\Http\Controllers\TransactionController;
@@ -151,6 +152,9 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
     Route::put('todo-categories/order', [TodoCategoryController::class, 'reorder']);
     Route::apiResource('todo-categories', TodoCategoryController::class)->only(['store', 'update', 'destroy']);
 
+    // Project tags: everyone sees them; Settings manages the list.
+    Route::get('tags', [TagController::class, 'index']);
+
     Route::post('projects/{project}/assignments', [ProjectAssignmentController::class, 'store']);
     Route::delete('projects/{project}/assignments/{user}', [ProjectAssignmentController::class, 'destroy']);
 
@@ -242,6 +246,7 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('studio-profile/contract', [StudioContractController::class, 'store']);
         Route::delete('studio-profile/contract', [StudioContractController::class, 'destroy']);
         Route::apiResource('invoice-categories', InvoiceCategoryController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('tags', TagController::class)->only(['store', 'update', 'destroy']);
         // Bank feeds (Plaid), in Settings: connect, sync, disconnect.
         Route::post('plaid/link-token', [PlaidController::class, 'linkToken']);
         Route::post('plaid/items', [PlaidController::class, 'store']);

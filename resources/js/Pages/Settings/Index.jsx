@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { X } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AppLayout from '../../Layouts/AppLayout';
 import Button from '../../Components/Button';
 import { api } from '../../lib/api';
@@ -60,6 +60,122 @@ function InvoiceCategories() {
             </div>
             <div className="inline-form">
                 <input placeholder="New category, e.g. Maintenance" value={name} onChange={(e) => setName(e.target.value)} aria-label="New category" className="input inline-form__grow" />
+                <Button type="submit" variant="secondary">Add</Button>
+            </div>
+            {error && <div className="form-error">{error}</div>}
+        </form>
+        </SettingsSection>
+    );
+}
+
+// How long after the last move in the color picker a tag's color saves.
+const COLOR_SAVE_AFTER_MS = 500;
+
+// One tag in the list: its color (a swatch opening the system picker,
+// saved a moment after picking stops), its name (renamed in place, saved
+// on Enter or leaving the field), its project count and remove.
+function TagRow({ tag, onSaved, onRemove }) {
+    const [name, setName] = useState(tag.name);
+    const [color, setColor] = useState(tag.color);
+    const [error, setError] = useState('');
+    const timer = useRef(null);
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    async function save(changes) {
+        setError('');
+        try {
+            onSaved(await api.patch(`/api/tags/${tag.id}`, changes));
+        } catch (err) {
+            setError(err.errors?.name?.[0] || err.message);
+            setName(tag.name);
+        }
+    }
+
+    function rename() {
+        const next = name.trim();
+        if (!next) { setName(tag.name); return; }
+        if (next !== tag.name) save({ name: next });
+    }
+
+    function pick(raw) {
+        const next = raw.toUpperCase();
+        setColor(next);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => save({ color: next }), COLOR_SAVE_AFTER_MS);
+    }
+
+    const count = tag.projects_count ?? 0;
+    return (
+        <>
+            <div className="tag-setting" style={{ '--tag-color': color }}>
+                <label className="tag-setting__swatch" title="Change color">
+                    <input type="color" value={color} onChange={(e) => pick(e.target.value)} aria-label={`Change the color of "${tag.name}"`} />
+                </label>
+                <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onBlur={rename}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+                    aria-label={`Rename "${tag.name}"`}
+                    className="tag-setting__name"
+                />
+                <span className="tag-setting__count">{count} {count === 1 ? 'project' : 'projects'}</span>
+                <button type="button" onClick={() => onRemove(tag)} title={`Remove ${tag.name}`} aria-label={`Remove ${tag.name}`} className="icon-btn icon-btn--danger">
+                    <X />
+                </button>
+            </div>
+            {error && <div className="form-error">{error}</div>}
+        </>
+    );
+}
+
+// Project tags (Brand, Website...): added, renamed, recolored and removed
+// here, saved as you go. A project can have any number, picked in its
+// settings; they filter the Projects list and don't touch the books.
+function ProjectTagSettings() {
+    const [tags, setTags] = useState(usePage().props.tags || []);
+    const [name, setName] = useState('');
+    const [error, setError] = useState('');
+    const sorted = (list) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+
+    async function add(e) {
+        e.preventDefault();
+        if (!name.trim()) return;
+        setError('');
+        try {
+            const created = await api.post('/api/tags', { name: name.trim() });
+            setTags((current) => sorted([...current, { ...created, projects_count: 0 }]));
+            setName('');
+        } catch (err) {
+            setError(err.errors?.name?.[0] || err.message);
+        }
+    }
+
+    async function remove(tag) {
+        const count = tag.projects_count ?? 0;
+        const note = count ? ` It comes off ${count} ${count === 1 ? 'project' : 'projects'}.` : '';
+        if (!confirm(`Remove the "${tag.name}" tag?${note}`)) return;
+        await api.delete(`/api/tags/${tag.id}`);
+        setTags((current) => current.filter((t) => t.id !== tag.id));
+    }
+
+    function saved(tag) {
+        setTags((current) => sorted(current.map((t) => (t.id === tag.id ? { ...t, ...tag } : t))));
+    }
+
+    return (
+        <SettingsSection
+            title="Project tags"
+            description={<>For sorting projects by the kind of work, like Brand or Website. A project can have several, chosen in its settings, and the Projects list filters by them. Tags don&rsquo;t change the books: what an invoice counts as is its category.</>}
+        >
+        <form onSubmit={add} className="card card--padded form-stack settings__card">
+            {tags.length > 0 && (
+                <div className="settings__categories">
+                    {tags.map((tag) => <TagRow key={tag.id} tag={tag} onSaved={saved} onRemove={remove} />)}
+                </div>
+            )}
+            <div className="inline-form">
+                <input placeholder="New tag, e.g. Packaging" value={name} onChange={(e) => setName(e.target.value)} aria-label="New tag" className="input inline-form__grow" />
                 <Button type="submit" variant="secondary">Add</Button>
             </div>
             {error && <div className="form-error">{error}</div>}
@@ -273,7 +389,7 @@ function StudioContract({ initial }) {
 
 // Settings by the part of the app they shape, a tab each (linkable as
 // ?tab=Expenses).
-const TABS = ['General', 'Proposals', 'Invoices & payments', 'Expenses', 'Notifications'];
+const TABS = ['General', 'Projects', 'Proposals', 'Invoices & payments', 'Expenses', 'Notifications'];
 
 // Each template's wording: what was changed in Settings, else the default.
 function initialTemplates(definitions, saved) {
@@ -368,6 +484,12 @@ export default function SettingsIndex({ studioProfile, logos, contract = { has_c
                         />
                     </SettingsCard>
                     <StudioLogo initial={logos} />
+                </div>
+            )}
+
+            {tab === 'Projects' && (
+                <div className="settings-sections">
+                    <ProjectTagSettings />
                 </div>
             )}
 

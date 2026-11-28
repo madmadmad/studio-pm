@@ -58,10 +58,12 @@ function ProjectMetrics({ metrics, projects }) {
     );
 }
 
-export default function ProjectsIndex({ projects, companies, metrics = null, archivedView = false }) {
+export default function ProjectsIndex({ projects, companies, tags = [], metrics = null, archivedView = false }) {
     const can = useCan();
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
+    // A tag id (as a string), or '' for every project.
+    const [tagFilter, setTagFilter] = useState('');
     // List or Board, remembered in the browser. Archived projects are all
     // one status, so they're always a list.
     const [savedView, setView] = useRememberedTab('projects-view', VIEWS.map((v) => v.value));
@@ -78,10 +80,12 @@ export default function ProjectsIndex({ projects, companies, metrics = null, arc
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
-    // Search matches a project's name or its client's; it narrows the list,
-    // the board and the archive alike. The status filter is the list's.
+    // Search matches a project's name or its client's; it and the tag
+    // filter narrow the list, the board and the archive alike. The status
+    // filter is the list's.
     const query = search.trim().toLowerCase();
     const matched = projects.filter((p) => (!query || p.name.toLowerCase().includes(query) || p.company?.name?.toLowerCase().includes(query))
+        && (!tagFilter || (p.tags || []).some((t) => String(t.id) === tagFilter))
         && (!starredOnly || favorites.isStarred(p)));
     // Starred first, otherwise in name order (as they arrive).
     const searchedProjects = canStar
@@ -90,7 +94,7 @@ export default function ProjectsIndex({ projects, companies, metrics = null, arc
     const visibleProjects = filter === 'all' ? searchedProjects : searchedProjects.filter((p) => p.status === filter);
     const emptyText = query
         ? `No projects match "${search.trim()}".`
-        : starredOnly ? 'No starred projects here yet. Star a project to add it to this view.' : 'No projects match this filter.';
+        : starredOnly ? 'No starred projects here yet. Star a project to add it to this view.' : tagFilter ? 'No projects have this tag here.' : 'No projects match this filter.';
     const contactsForCompany = companies.find((c) => String(c.id) === String(form.company_id))?.contacts || [];
 
     function handleCompanyChange(value) {
@@ -149,6 +153,12 @@ export default function ProjectsIndex({ projects, companies, metrics = null, arc
                     aria-label="Search projects"
                     className="input filter-bar__search"
                 />
+                {tags.length > 0 && (
+                    <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} aria-label="Tag" className="input input--inline">
+                        <option value="">All tags</option>
+                        {tags.map((t) => <option key={t.id} value={String(t.id)}>{t.name}</option>)}
+                    </select>
+                )}
                 {/* Starred works in both views; the board's columns are the
                     statuses, so the status pills are the list's. */}
                 {canStar && (
@@ -240,7 +250,7 @@ export default function ProjectsIndex({ projects, companies, metrics = null, arc
                     {visibleProjects.length === 0 ? (
                         <EmptyState text={emptyText} />
                     ) : (
-                        <ProjectsTable projects={visibleProjects} favorites={canStar ? favorites : null} onChange={() => router.reload({ only: ['projects'] })} />
+                        <ProjectsTable projects={visibleProjects} showTags favorites={canStar ? favorites : null} onChange={() => router.reload({ only: ['projects'] })} />
                     )}
                 </div>
             )}
