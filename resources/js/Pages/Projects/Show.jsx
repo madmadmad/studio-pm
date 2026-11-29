@@ -187,7 +187,6 @@ function ProjectSettingsDrawer({ project, tags, onClose }) {
 // for managers (the only ones sent invoices).
 function ProjectSummary({ project, proposedHours }) {
     const sumHours = (entries) => entries.reduce((s, e) => s + parseFloat(e.hours), 0);
-    const totalHours = sumHours(project.time_entries);
     const billableHours = sumHours(project.time_entries.filter((e) => e.billable));
     // Hours sold in accepted proposals, less the billable time logged.
     const hoursRemaining = proposedHours > 0 ? proposedHours - billableHours : null;
@@ -222,11 +221,12 @@ function ProjectSummary({ project, proposedHours }) {
             </div>
             {project.description && <p className="project-overview__description page-section page-section--loose">{project.description}</p>}
 
-            {/* Work, then money in a row of its own, so the budget figures
-                always sit together instead of wrapping apart. */}
-            <div className={`metric-grid ${invoices ? 'metric-grid--stacked' : 'metric-grid--loose'}`}>
+            {/* One grid, even columns: work (tasks and hours), then money
+                for those who see it. Six cards (with a budget) make two rows
+                of three -- work above, money below; otherwise one row. All
+                hours logged, non-billable too, are on the Time tab. */}
+            <div className={`metric-grid metric-grid--loose metric-grid--cols-${invoices && budget > 0 ? 3 : (invoices ? 4 : 3)}`}>
                 <MetricCard label="Tasks" value={`${doneTasks}/${project.tasks.length}`} />
-                <MetricCard label="Hours logged" value={`${totalHours}h`} />
                 <MetricCard label="Billable hours" value={`${billableHours}h`} />
                 <MetricCard
                     label="Hours remaining"
@@ -234,15 +234,11 @@ function ProjectSummary({ project, proposedHours }) {
                     // Primary, or danger once the sold hours are used up.
                     tone={hoursRemaining !== null && hoursRemaining < 0 ? 'danger' : 'primary'}
                 />
+                {invoices && budget > 0 && <MetricCard label="Budget" value={formatCurrency(budget)} />}
+                {invoices && <MetricCard label="Total invoiced" value={formatCurrency(totalInvoiced)} />}
+                {/* Danger once it's over budget, like Hours remaining -- a red figure wouldn't read on the brand fill. */}
+                {invoices && budget > 0 && <MetricCard label="Remaining" value={formatCurrency(remaining)} tone={remaining < 0 ? 'danger' : null} />}
             </div>
-            {invoices && (
-                <div className="metric-grid metric-grid--one-row metric-grid--loose">
-                    {budget > 0 && <MetricCard label="Budget" value={formatCurrency(budget)} />}
-                    <MetricCard label="Total invoiced" value={formatCurrency(totalInvoiced)} />
-                    {/* Danger once it's over budget, like Hours remaining -- a red figure wouldn't read on the brand fill. */}
-                    {budget > 0 && <MetricCard label="Remaining" value={formatCurrency(remaining)} tone={remaining < 0 ? 'danger' : null} />}
-                </div>
-            )}
         </>
     );
 }
