@@ -7,15 +7,18 @@
     // left edge and each underline spans just its label); the gap spaces them.
     gap: var(--space-6);
     margin-bottom: var(--space-section);
-    overflow-x: auto;
-    border-bottom: var(--border-width) solid var(--color-border);
+    // Scrolls sideways when the tabs don't fit (a phone), never up and
+    // down. The strip's rule is drawn inside its box (an inset shadow),
+    // so the tabs sit within it -- the active underline covers the rule
+    // without hanging below and making the strip scroll.
+    overflow: auto hidden;
+    box-shadow: inset 0 calc(var(--border-width) * -1) 0 var(--color-border);
 
     &__tab {
-        // Overlap the strip's own bottom border so the active underline
+        // Its underline sits on the strip's rule, so the active one
         // replaces it rather than sitting above it.
         display: inline-flex;
         align-items: center;
-        margin-bottom: calc(var(--border-width) * -1);
         padding: var(--space-2) 0;
         font-size: var(--font-size-sm);
         line-height: var(--line-height-sm);
