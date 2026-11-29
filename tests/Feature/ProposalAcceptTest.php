@@ -141,4 +141,31 @@ class ProposalAcceptTest extends TestCase
 
         $this->postJson("/api/proposals/{$proposal->accept_token}/accept")->assertOk();
     }
+
+    public function test_the_team_can_mark_one_accepted_outside_the_app_without_a_notification(): void
+    {
+        Notification::fake();
+        $proposal = $this->makeProposal();
+        $project = $proposal->company->projects()->create(['name' => 'Brand refresh', 'status' => 'estimated', 'budget' => 500]);
+        $proposal->update(['project_id' => $project->id]);
+
+        $this->actingAs(User::factory()->create())->postJson("/api/proposals/{$proposal->id}/mark-accepted")->assertOk()
+            ->assertJsonPath('status', 'accepted');
+
+        $this->assertNotNull($proposal->fresh()->accepted_at);
+        $this->assertEquals(2500, $project->fresh()->budget);
+        $this->assertSame('active', $project->fresh()->status);
+        Notification::assertNothingSent();
+
+        $this->actingAs(User::factory()->create())->postJson("/api/proposals/{$proposal->id}/mark-accepted")->assertUnprocessable();
+    }
+
+    public function test_marking_accepted_takes_the_proposals_permission(): void
+    {
+        $proposal = $this->makeProposal();
+
+        $this->actingAs(User::factory()->teamMember()->create(['permissions' => []]))
+            ->postJson("/api/proposals/{$proposal->id}/mark-accepted")->assertForbidden();
+        $this->assertSame('sent', $proposal->fresh()->status);
+    }
 }

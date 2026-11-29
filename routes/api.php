@@ -193,6 +193,7 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('proposals/{proposal}/email-preview', [ProposalController::class, 'emailPreview']);
         Route::post('proposals/{proposal}/send', [ProposalController::class, 'send']);
         Route::post('proposals/{proposal}/unaccept', [ProposalController::class, 'unaccept']);
+        Route::post('proposals/{proposal}/mark-accepted', [ProposalController::class, 'markAccepted']);
         // Who can be put in a proposal's team section.
         Route::get('proposal-team', [ProposalController::class, 'teamOptions']);
     });

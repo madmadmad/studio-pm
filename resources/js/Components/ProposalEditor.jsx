@@ -335,6 +335,19 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
         setTimeout(() => setCopied(false), 1500);
     }
 
+    // For a proposal the client accepted outside the app (Bonsai's PDF, an
+    // email): accepted as if they'd clicked Accept.
+    async function markAccepted() {
+        if (!confirm('Mark this proposal accepted? Use this when the client accepted it outside the app. Its estimate is added to the project budget and the project becomes active.')) return;
+        setUnaccepting(true);
+        try {
+            await api.post(`/api/proposals/${proposal.id}/mark-accepted`);
+            onChange();
+        } finally {
+            setUnaccepting(false);
+        }
+    }
+
     async function unaccept() {
         if (!confirm('Revert this proposal to sent? The client will be able to accept it again, and its estimate comes off the project budget.')) return;
         setUnaccepting(true);
@@ -606,9 +619,13 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                         <button type="button" onClick={copyLink} title={copied ? 'Copied!' : 'Copy link'} aria-label="Copy link" className="icon-btn icon-btn--secondary">
                             {copied ? <Check /> : <Copy />}
                         </button>
-                        {proposal.status === 'accepted' && (
+                        {proposal.status === 'accepted' ? (
                             <Button variant="link-accent" disabled={unaccepting} onClick={unaccept}>
                                 {unaccepting ? 'Reverting…' : 'Unaccept'}
+                            </Button>
+                        ) : proposal.status === 'sent' && (
+                            <Button variant="link-accent" disabled={unaccepting} onClick={markAccepted}>
+                                {unaccepting ? 'Saving…' : 'Mark accepted'}
                             </Button>
                         )}
                     </div>
