@@ -65,9 +65,9 @@ class BonsaiProjectsTest extends TestCase
         $this->assertSame('archived', $advertising->status);
         $this->assertSame(['Digital Marketing'], $advertising->tags->pluck('name')->all());
 
-        // Several tags; Ongoing is active.
+        // Several tags; Bonsai's Ongoing column is Ongoing here.
         $maintenance = $this->project('Acme Website Maintenance');
-        $this->assertSame('active', $maintenance->status);
+        $this->assertSame('ongoing', $maintenance->status);
         $this->assertSame(['Website', 'Website Maintenance'], $maintenance->tags->pluck('name')->all());
     }
 
@@ -77,13 +77,8 @@ class BonsaiProjectsTest extends TestCase
 
         $this->bring()->assertSuccessful();
 
-        // Hosting invoices have no project, so the Hosting project is new: active.
-        $hosting = $this->project('Acme Hosting');
-        $this->assertSame($acme->id, $hosting->company_id);
-        $this->assertSame('active', $hosting->status);
-        $this->assertSame(['Hosting'], $hosting->tags->pluck('name')->all());
-        // Its invoices stay Hosting invoices, on no project.
-        $this->assertSame(0, $hosting->invoices()->count());
+        // Hosting is an invoice category here, not a project.
+        $this->assertFalse(Project::where('name', 'Acme Hosting')->exists());
 
         // Matched to Acme Co despite "ACME Co."; Proposal Sent is Estimated,
         // and its new tag is made with Bonsai's color.

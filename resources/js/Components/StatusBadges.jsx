@@ -94,6 +94,8 @@ const PROJECT_STATUS = {
     leads: { tone: 'neutral', label: 'Leads' },
     estimated: { tone: 'accent', label: 'Estimated' },
     active: { tone: 'success', label: 'Active' },
+    // Work with no end: website maintenance, retainers.
+    ongoing: { tone: 'info', label: 'Ongoing' },
     inactive: { tone: 'neutral', label: 'Inactive' },
     completed: { tone: 'neutral', label: 'Completed' },
     archived: { tone: 'neutral', label: 'Archived' },

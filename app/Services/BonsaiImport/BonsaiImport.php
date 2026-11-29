@@ -371,8 +371,8 @@ class BonsaiImport
                 $this->report->review('Billable with no client (imported as ours)', $line);
             }
             $projectName = trim($r['project']) ?: ($billable ? 'Rebilled expenses' : '');
-            // Bonsai's Shared Costs "project" is no project here.
-            if (preg_match(BonsaiRules::SHARED_COSTS, $projectName)) {
+            // Bonsai's Shared Costs and hosting "projects" are no projects here.
+            if (preg_match(BonsaiRules::SHARED_COSTS, $projectName) || str_starts_with($projectName, 'Hosting')) {
                 $projectName = '';
             }
             $project = $company && $projectName !== '' ? $this->project($company, $projectName, null) : null;

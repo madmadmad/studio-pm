@@ -28,8 +28,8 @@ class BonsaiProjects
         'Proposal Accepted' => 'active',
         'In Progress' => 'active',
         'In Review' => 'active',
-        'Ongoing' => 'active',
-        'Hosting' => 'active',
+        // Work with no end: website maintenance, retainers.
+        'Ongoing' => 'ongoing',
         'Finished' => 'completed',
     ];
 
@@ -79,9 +79,15 @@ class BonsaiProjects
 
             return;
         }
-        // Costs billed on to Madhouse Films: an invoice category here, not a project.
+        // Costs billed on to Madhouse Films, and hosting: invoice
+        // categories here, not projects.
         if (preg_match(BonsaiRules::SHARED_COSTS, (string) $p['title'])) {
             $this->report->skip('Shared Costs (an invoice category here, not a project)', $line);
+
+            return;
+        }
+        if ($column === 'Hosting' || str_starts_with((string) $p['title'], 'Hosting')) {
+            $this->report->skip('Hosting (an invoice category here, not a project)', $line);
 
             return;
         }

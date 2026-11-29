@@ -23,7 +23,7 @@ class ListProjectsTool extends StudioTool
     public function handle(Request $request): ResponseFactory
     {
         $data = $request->validate([
-            'status' => ['nullable', 'in:leads,estimated,active,inactive,completed,archived'],
+            'status' => ['nullable', 'in:leads,estimated,active,ongoing,inactive,completed,archived'],
             'company_id' => ['nullable', 'integer'],
             'search' => ['nullable', 'string', 'max:255'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -48,7 +48,7 @@ class ListProjectsTool extends StudioTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'status' => $schema->string()->enum(['leads', 'estimated', 'active', 'inactive', 'completed', 'archived'])
+            'status' => $schema->string()->enum(['leads', 'estimated', 'active', 'ongoing', 'inactive', 'completed', 'archived'])
                 ->description('Only projects with this status. Leads → Estimated (proposal sent) → Active (proposal accepted).'),
             'company_id' => $schema->integer()->description('Only this client\'s projects (an ID from list_companies).'),
             'search' => $schema->string()->description('Part of the project name.'),

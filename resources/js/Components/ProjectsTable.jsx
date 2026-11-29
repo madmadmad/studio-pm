@@ -22,6 +22,7 @@ export const PROJECT_STATUS_OPTIONS = [
     { value: 'leads', label: 'Leads' },
     { value: 'estimated', label: 'Estimated' },
     { value: 'active', label: 'Active' },
+    { value: 'ongoing', label: 'Ongoing' },
     { value: 'inactive', label: 'Inactive' },
     { value: 'completed', label: 'Completed' },
     { value: 'archived', label: 'Archived' },

@@ -145,4 +145,18 @@ class ProjectStatusTest extends TestCase
             ->where('projects.0.id', $archived->id)
         );
     }
+
+    public function test_ongoing_work_has_its_own_status_and_stays_out_of_the_active_figures(): void
+    {
+        $company = Company::create(['name' => 'Alder & Finch Design']);
+        $maintenance = $company->projects()->create(['name' => 'Website Maintenance', 'status' => 'active', 'budget' => 1200]);
+        $company->projects()->create(['name' => 'Rebrand', 'status' => 'active', 'budget' => 8000]);
+        $manager = User::factory()->create();
+
+        $this->actingAs($manager)->patchJson("/api/projects/{$maintenance->id}", ['status' => 'ongoing'])->assertOk();
+        $this->assertSame('ongoing', $maintenance->fresh()->status);
+
+        $this->actingAs($manager)->get('/projects')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('metrics.active.count', 1)->where('metrics.active.amount', 8000));
+    }
 }

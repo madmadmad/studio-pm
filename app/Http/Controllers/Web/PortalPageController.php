@@ -30,7 +30,7 @@ class PortalPageController extends Controller
     {
         $projects = $request->user()->visibleProjects()
             ->where(fn ($query) => $query
-                ->where('status', 'active')
+                ->whereIn('status', ['active', 'ongoing'])
                 ->orWhereHas('proposals', fn ($q) => $q->where('status', 'sent')))
             ->with(['tasks' => fn ($q) => $q->visibleToClient()->select('id', 'project_id', 'status')])
             ->orderBy('name')

@@ -31,7 +31,7 @@ export default function PortalProjectsIndex({ projects, awaitingProposals = 0, a
             <PageHeader title="Projects" />
 
             <div className="metric-grid">
-                <MetricCard label="Active projects" value={projects.filter((p) => p.status === 'active').length} />
+                <MetricCard label="Active projects" value={projects.filter((p) => p.status === 'active' || p.status === 'ongoing').length} />
                 <MetricCard label="Open tasks" value={openTasks} />
                 {/* Conversations with a new message in the window (ActiveMessages). */}
                 <MetricCard

@@ -208,7 +208,7 @@ class GoogleCalendarController extends Controller
             'calendars' => array_values($account->calendars ?? []),
             'default_calendar_id' => $account->defaultCalendarId(),
             'projects' => Project::visibleTo($request->user())
-                ->whereIn('status', ['estimated', 'active'])
+                ->whereIn('status', ['estimated', 'active', 'ongoing'])
                 ->with('company:id,name')
                 ->orderBy('name')
                 ->get(['id', 'name', 'company_id'])

@@ -20,6 +20,7 @@ export const BOARD_COLUMNS = [
     { value: 'leads', label: 'Leads' },
     { value: 'estimated', label: 'Estimated' },
     { value: 'active', label: 'Active' },
+    { value: 'ongoing', label: 'Ongoing' },
     { value: 'inactive', label: 'Inactive' },
     { value: 'completed', label: 'Completed' },
 ];
