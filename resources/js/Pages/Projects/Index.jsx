@@ -7,7 +7,7 @@ import ProjectsTable from '../../Components/ProjectsTable';
 import ProjectBoard from '../../Components/ProjectBoard';
 import ViewToggle from '../../Components/ViewToggle';
 import { useRememberedTab } from '../../lib/useRememberedTab';
-import { Kanban, ListBullets, Star } from '@phosphor-icons/react';
+import { Archive, Kanban, ListBullets, Star } from '@phosphor-icons/react';
 import { useFavorites } from '../../Components/StarButton';
 import { api } from '../../lib/api';
 import PageHeader from '../../Components/PageHeader';
@@ -134,11 +134,19 @@ export default function ProjectsIndex({ projects, companies, tags = [], metrics 
             <PageHeader
                 title={archivedView ? 'Archived Projects' : 'Projects'}
                 actions={archivedView ? (
-                    <Link href="/projects" className="link link--muted page-header__link">
+                    <Link href="/projects" className="btn btn--secondary">
                         All Projects
                     </Link>
                 ) : (
-                    <ViewToggle views={VIEWS} value={view} onChange={setView} label="Projects view" />
+                    <>
+                        {/* The archive is its own page, out of the everyday list. */}
+                        {can('all_projects') && (
+                            <Link href="/projects/archived" className="btn btn--secondary">
+                                <Archive aria-hidden="true" /> Archived
+                            </Link>
+                        )}
+                        <ViewToggle views={VIEWS} value={view} onChange={setView} label="Projects view" />
+                    </>
                 )}
             />
 
@@ -187,11 +195,6 @@ export default function ProjectsIndex({ projects, companies, tags = [], metrics 
                             </button>
                         ))}
                     </div>
-                )}
-                {!archivedView && can('all_projects') && (
-                    <Link href="/projects/archived" className="link link--muted filter-bar__link">
-                        Archived
-                    </Link>
                 )}
             </div>
 
