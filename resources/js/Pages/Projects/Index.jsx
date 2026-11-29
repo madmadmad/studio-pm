@@ -156,7 +156,7 @@ export default function ProjectsIndex({ projects, companies, tags = [], metrics 
             <div className="filter-bar">
                 <input
                     type="search"
-                    placeholder="Search projects or clients…"
+                    placeholder="Search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     aria-label="Search projects"

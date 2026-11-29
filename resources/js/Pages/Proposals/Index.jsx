@@ -132,7 +132,7 @@ export default function ProposalsIndex({ proposals: proposalsProp, companies, se
                 <div className="filter-bar">
                     <input
                         type="search"
-                        placeholder="Search proposals, clients or projects…"
+                        placeholder="Search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         aria-label="Search proposals"

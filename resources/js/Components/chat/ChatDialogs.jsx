@@ -191,7 +191,7 @@ export function NewMessageDialog({ staff, me, online, onClose, onOpened }) {
                 </>
             )}
         >
-            <input className="input chat-dialog__filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a teammate" aria-label="Find a teammate" autoFocus />
+            <input className="input chat-dialog__filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search" aria-label="Find a teammate" autoFocus />
             {error && <p className="form-error" role="alert">{error}</p>}
             <ul className="chat-dialog__list">
                 {people.map((person) => {

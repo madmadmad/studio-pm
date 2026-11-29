@@ -19,7 +19,7 @@ export default function EmojiGrid({ onPick, autoFocus = true }) {
 
     return (
         <EmojiPicker.Root className="emoji-grid" columns={COLUMNS} onEmojiSelect={({ emoji }) => pick(emoji)}>
-            <EmojiPicker.Search className="input emoji-grid__search" placeholder="Search emoji" aria-label="Search emoji" autoFocus={autoFocus} />
+            <EmojiPicker.Search className="input emoji-grid__search" placeholder="Search" aria-label="Search emoji" autoFocus={autoFocus} />
             {recent.length > 0 && (
                 <div className="emoji-grid__recent" aria-label="Recently used">
                     {recent.slice(0, COLUMNS).map((emoji) => (

@@ -595,7 +595,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
             <div className="filter-bar">
                 <input
                     type="search"
-                    placeholder="Search expenses&hellip;"
+                    placeholder="Search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     aria-label="Search expenses"

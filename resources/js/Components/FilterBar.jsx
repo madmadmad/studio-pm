@@ -3,7 +3,7 @@
 // [{ value, label }]; `value`/`onChange` the chosen one; `children` (a
 // second set of pills) follow them. (The staff lists build the same
 // .filter-bar inline, with extras of their own.)
-export default function FilterBar({ search, onSearch, placeholder, label, filters, value, onChange, children }) {
+export default function FilterBar({ search, onSearch, placeholder = 'Search', label, filters, value, onChange, children }) {
     return (
         <div className="filter-bar">
             <input

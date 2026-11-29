@@ -418,7 +418,7 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                 <div className="filter-bar">
                     <input
                         type="search"
-                        placeholder="Search invoices, clients or projects…"
+                        placeholder="Search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         aria-label="Search invoices"

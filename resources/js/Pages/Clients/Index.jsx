@@ -91,7 +91,7 @@ export default function ClientsIndex({ companies }) {
                 <div className="filter-bar">
                     <input
                         type="search"
-                        placeholder="Search clients or contacts…"
+                        placeholder="Search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         aria-label="Search clients"

@@ -63,7 +63,7 @@ export default function PortalInvoicesIndex({ invoices }) {
                 <FilterBar
                     search={search}
                     onSearch={setSearch}
-                    placeholder="Search invoice numbers or projects…"
+                    placeholder="Search"
                     label="Search invoices"
                     filters={FILTERS}
                     value={filter}

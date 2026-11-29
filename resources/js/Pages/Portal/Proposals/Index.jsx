@@ -48,7 +48,7 @@ export default function PortalProposalsIndex({ proposals }) {
                 <FilterBar
                     search={search}
                     onSearch={setSearch}
-                    placeholder="Search proposals or projects…"
+                    placeholder="Search"
                     label="Search proposals"
                     filters={FILTERS}
                     value={filter}

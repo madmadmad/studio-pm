@@ -50,7 +50,7 @@ export default function PortalProjectsIndex({ projects, awaitingProposals = 0, a
                 <FilterBar
                     search={search}
                     onSearch={setSearch}
-                    placeholder="Search projects…"
+                    placeholder="Search"
                     label="Search projects"
                     filters={filters}
                     value={filter}
