@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 // until then it makes no copies (CreateRepeatInvoices skips drafts).
 #[Name('create_invoice_draft')]
 #[Title('Draft an invoice')]
-#[Description('Saves a new invoice for a client as a DRAFT. It is never sent: someone reviews and sends it in the app. Give the line items (each a description and an amount in dollars). It can be for one of the client\'s projects (project_id) or a category such as "Hosting" (category). For a repeating invoice (hosting), set repeat to "yearly" or "monthly" and issued_on to the date the client should next be billed: the draft is the first invoice of the series, and sending it in the app starts the repeat from there. Needs the Invoices permission. Returns the draft with its number and a link to it in the app.')]
+#[Description('Saves a new invoice for a client as a DRAFT. It is never sent: someone reviews and sends it in the app. Give the line items (each a description and an amount in dollars). Pick what it\'s for: project work goes on one of the client\'s projects (project_id) with no category; hosting is category "Hosting"; costs the studio pays and bills on to Madhouse Films at cost (its share of Google Workspace, Slack, Harvest, accounting...) are category "Shared Costs", with no project. For a repeating invoice (hosting), set repeat to "yearly" or "monthly" and issued_on to the date the client should next be billed: the draft is the first invoice of the series, and sending it in the app starts the repeat from there. Needs the Invoices permission. Returns the draft with its number and a link to it in the app.')]
 class CreateInvoiceDraftTool extends StudioTool
 {
     public function handle(Request $request): ResponseFactory
@@ -136,8 +136,8 @@ class CreateInvoiceDraftTool extends StudioTool
                 'amount' => $schema->number()->description('The line\'s amount in dollars, at least 0.01.')->required(),
                 'taxable' => $schema->boolean()->description('Whether sales tax applies to this line (with tax on).'),
             ]))->description('The line items; the invoice total is their sum (plus any tax).')->required(),
-            'project_id' => $schema->integer()->description('One of this client\'s projects it\'s for (from list_projects). Leave out for hosting and other non-project invoices.'),
-            'category' => $schema->string()->description('What it\'s for beyond project work, e.g. "Hosting". Leave out for project work.'),
+            'project_id' => $schema->integer()->description('One of this client\'s projects it\'s for (from list_projects). Only for project work: leave out for Hosting and Shared Costs.'),
+            'category' => $schema->string()->description('"Hosting" for hosting; "Shared Costs" for costs billed on to Madhouse Films at cost (its share of shared software, accounting and the like). Leave out for project work.'),
             'contact_id' => $schema->integer()->description('Who at the client it goes to (from list_contacts). Defaults to their billing contact when sent.'),
             'issued_on' => $schema->string()->description('The issue date, YYYY-MM-DD. Defaults to today. For a repeating invoice, the date the client should next be billed.'),
             'payment_terms' => $schema->string()->enum(array_column(PaymentTerms::cases(), 'value'))->description('Defaults to the client\'s terms. "custom" needs due_on.'),

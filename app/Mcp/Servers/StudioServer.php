@@ -30,7 +30,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 The studio's project-management app: clients (companies) and their contacts, projects, tasks, time tracking and proposals. You act as the signed-in staff member and see only what they can.
 - Look things up first: list_projects / get_project, list_companies, list_contacts, list_tasks. Use the IDs they return.
 - create_task (optionally with subtasks), create_subtask, update_task, update_subtask and log_time change the app straight away; confirm details with the user when unsure (which project, how many hours, which day).
-- create_proposal_draft and create_invoice_draft only save a draft for the team to review and send in the app. A repeating invoice (hosting) is a draft with repeat set, issued on the date the client should next be billed; it starts repeating once sent in the app. Nothing here sends, accepts or emails proposals or invoices, or deletes anything.
+- create_proposal_draft and create_invoice_draft only save a draft for the team to review and send in the app. An invoice is project work (on one of the client's projects, no category), hosting (category "Hosting", no project) or shared costs billed on to Madhouse Films at cost (category "Shared Costs", no project). A repeating invoice is a draft with repeat set, issued on the date the client should next be billed; it starts repeating once sent in the app. Nothing here sends, accepts or emails proposals or invoices, or deletes anything.
 - Every result has a url back into the app; share it.
 TEXT)]
 class StudioServer extends Server
