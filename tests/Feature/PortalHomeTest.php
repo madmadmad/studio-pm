@@ -88,7 +88,7 @@ class PortalHomeTest extends TestCase
         $active = $contact->company->projects()->create(['name' => 'Active', 'status' => 'active']);
         $awaiting = $contact->company->projects()->create(['name' => 'Awaiting', 'status' => 'estimated']);
         $awaiting->proposals()->create(['company_id' => $contact->company_id, 'title' => 'Phase 1', 'body' => '<p>x</p>', 'status' => 'sent']);
-        $draftOnly = $contact->company->projects()->create(['name' => 'Draft only', 'status' => 'leads']);
+        $draftOnly = $contact->company->projects()->create(['name' => 'Draft only', 'status' => 'estimated']);
         $draftOnly->proposals()->create(['company_id' => $contact->company_id, 'title' => 'Not sent', 'body' => '<p>x</p>', 'status' => 'draft']);
         $contact->company->projects()->create(['name' => 'Done', 'status' => 'completed']);
 

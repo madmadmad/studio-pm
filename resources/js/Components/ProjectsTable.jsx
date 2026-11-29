@@ -19,7 +19,6 @@ import { TagChips } from './ProjectTags';
 // the Tags column (the Projects page).
 
 export const PROJECT_STATUS_OPTIONS = [
-    { value: 'leads', label: 'Leads' },
     { value: 'estimated', label: 'Estimated' },
     { value: 'active', label: 'Active' },
     { value: 'ongoing', label: 'Ongoing' },

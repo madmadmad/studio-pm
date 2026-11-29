@@ -23,7 +23,7 @@ class BonsaiProjects
     // An active Bonsai project's board column → the app's status. A column
     // not listed (or none) leaves the status the import gave it.
     public const STATUS_BY_COLUMN = [
-        'New Lead' => 'leads',
+        'New Lead' => 'estimated',
         'Proposal Sent' => 'estimated',
         'Proposal Accepted' => 'active',
         'In Progress' => 'active',

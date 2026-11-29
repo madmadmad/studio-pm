@@ -44,7 +44,7 @@ class ProjectController extends Controller
             'name' => ['sometimes', 'string', 'max:255'],
             'po_number' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'status' => ['sometimes', 'in:leads,estimated,active,ongoing,inactive,completed,archived'],
+            'status' => ['sometimes', 'in:estimated,active,ongoing,inactive,completed,archived'],
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $project->company_id)],
             'team_names' => ['sometimes', 'array'],
             'team_names.*' => ['string', 'max:255'],

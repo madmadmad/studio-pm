@@ -44,7 +44,7 @@ class CreateProposalDraftToolTest extends McpTestCase
         ])->assertOk();
 
         $this->assertSame('Phase 2', Proposal::sole()->project->name);
-        $this->assertSame('leads', Proposal::sole()->project->status);
+        $this->assertSame('estimated', Proposal::sole()->project->status);
     }
 
     public function test_html_in_the_body_never_gets_through(): void

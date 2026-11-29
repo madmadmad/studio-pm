@@ -43,7 +43,7 @@ class ClientHubAccessTest extends TestCase
     {
         $contact = $this->portalContact();
         $active = $contact->company->projects()->create(['name' => 'Active one', 'status' => 'active']);
-        foreach (['leads', 'estimated', 'inactive', 'completed', 'archived'] as $status) {
+        foreach (['estimated', 'inactive', 'completed', 'archived'] as $status) {
             $contact->company->projects()->create(['name' => "A {$status} project", 'status' => $status]);
         }
 

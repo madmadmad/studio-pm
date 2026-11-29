@@ -18,7 +18,6 @@ import { useCan } from '../../lib/permissions';
 
 const STATUS_FILTERS = [
     { value: 'all', label: 'All' },
-    { value: 'leads', label: 'Leads' },
     { value: 'estimated', label: 'Estimated' },
     { value: 'active', label: 'Active' },
     { value: 'ongoing', label: 'Ongoing' },

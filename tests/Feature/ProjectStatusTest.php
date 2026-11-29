@@ -11,13 +11,13 @@ class ProjectStatusTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_new_project_defaults_to_leads(): void
+    public function test_a_new_project_starts_out_estimated(): void
     {
         $company = Company::create(['name' => 'Alder & Finch Design']);
 
         $project = $company->projects()->create(['name' => 'Brand refresh']);
 
-        $this->assertSame('leads', $project->fresh()->status);
+        $this->assertSame('estimated', $project->fresh()->status);
     }
 
     public function test_sending_a_proposal_moves_a_lead_project_to_estimated(): void
@@ -96,7 +96,7 @@ class ProjectStatusTest extends TestCase
         $company = Company::create(['name' => 'Alder & Finch Design']);
         $project = $company->projects()->create(['name' => 'Brand refresh']);
 
-        foreach (['leads', 'estimated', 'active', 'inactive', 'completed', 'archived'] as $status) {
+        foreach (['estimated', 'active', 'ongoing', 'inactive', 'completed', 'archived'] as $status) {
             $this->actingAs($user)->patchJson("/api/projects/{$project->id}", ['status' => $status])
                 ->assertOk();
             $this->assertSame($status, $project->fresh()->status);
@@ -111,6 +111,14 @@ class ProjectStatusTest extends TestCase
 
         $this->actingAs($user)->patchJson("/api/projects/{$project->id}", ['status' => 'on_hold'])
             ->assertUnprocessable();
+    }
+
+    public function test_leads_is_gone(): void
+    {
+        $user = User::factory()->create();
+        $project = Company::create(['name' => 'Alder & Finch Design'])->projects()->create(['name' => 'Brand refresh']);
+
+        $this->actingAs($user)->patchJson("/api/projects/{$project->id}", ['status' => 'leads'])->assertUnprocessable();
     }
 
     public function test_archived_projects_are_excluded_from_the_main_projects_page(): void

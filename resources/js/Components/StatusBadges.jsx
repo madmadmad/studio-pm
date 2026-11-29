@@ -91,7 +91,6 @@ export function TaskStatusBadge({ task }) {
 }
 
 const PROJECT_STATUS = {
-    leads: { tone: 'neutral', label: 'Leads' },
     estimated: { tone: 'accent', label: 'Estimated' },
     active: { tone: 'success', label: 'Active' },
     // Work with no end: website maintenance, retainers.

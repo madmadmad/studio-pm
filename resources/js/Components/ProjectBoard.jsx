@@ -17,7 +17,6 @@ function ColumnCards({ children }) {
 // another column changes the project's status. Archived projects live on
 // their own page, so there's no column for them.
 export const BOARD_COLUMNS = [
-    { value: 'leads', label: 'Leads' },
     { value: 'estimated', label: 'Estimated' },
     { value: 'active', label: 'Active' },
     { value: 'ongoing', label: 'Ongoing' },
