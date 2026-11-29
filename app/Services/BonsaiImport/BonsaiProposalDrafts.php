@@ -19,18 +19,30 @@ use Throwable;
 // "Madhouse" section is left out: the app adds the About section itself.
 // Hourly lines take the studio's service by that name, so their hours
 // count; flat ones take none. Running it again skips what's there.
+//
+// With $accept (projects already underway), each is made Accepted instead,
+// on the date Bonsai has (else its sent date), and its estimate added to
+// the project's budget -- as a client's Accept would, but sending nothing
+// and leaving the project's status alone. Without $scope, only the line
+// items: no scope of work, no disclaimer.
 class BonsaiProposalDrafts
 {
     private ImportRecords $records;
 
     private ImportReport $report;
 
+    private bool $accept = false;
+
+    private bool $scope = true;
+
     /**
      * @param  list<array<string, mixed>>  $proposals  Bonsai's proposal list (its /api/v1/proposals rows)
      * @param  list<int>  $ids  the Bonsai proposals to make
      */
-    public function run(array $proposals, array $ids, bool $commit = false): ImportReport
+    public function run(array $proposals, array $ids, bool $commit = false, bool $accept = false, bool $scope = true): ImportReport
     {
+        $this->accept = $accept;
+        $this->scope = $scope;
         $this->report = new ImportReport;
         $byId = collect($proposals)->keyBy('id');
         $services = Service::where('unit', 'hourly')->get()->keyBy(fn (Service $s) => Str::lower($s->name));
@@ -88,8 +100,8 @@ class BonsaiProposalDrafts
             'project_id' => $project->id,
             'contact_id' => $contactId,
             'title' => $p['title'],
-            'body' => RichText::toSafeHtml($scope['body_html'] ?? null),
-            'disclaimer' => RichText::toPlainText($package['body_html'] ?? null) ?: null,
+            'body' => $this->scope ? RichText::toSafeHtml($scope['body_html'] ?? null) : '',
+            'disclaimer' => $this->scope ? (RichText::toPlainText($package['body_html'] ?? null) ?: null) : null,
             'status' => 'sent',
             'sent_at' => $p['sent_at'] ? Carbon::parse($p['sent_at']) : now(),
         ]);
@@ -107,7 +119,15 @@ class BonsaiProposalDrafts
         $proposal->update(['estimate_amount' => $proposal->items->isEmpty() ? null : $proposal->itemsTotal()]);
         $this->records->remember($key, $proposal);
 
-        $this->report->count('Proposals made (sent)');
+        if ($this->accept) {
+            $acceptedAt = $p['accepted_at'] ?? $p['sent_at'] ?? null;
+            $proposal->update(['status' => 'accepted', 'accepted_at' => $acceptedAt ? Carbon::parse($acceptedAt) : now()]);
+            $project->increment('budget', $proposal->estimate_amount ?? 0);
+            $this->report->count($p['status'] === 'accepted' ? 'Proposals made (accepted, as in Bonsai)' : "Proposals made (accepted; {$p['status']} in Bonsai)");
+            $this->report->count('Added to budgets', (int) round($proposal->estimate_amount ?? 0));
+        } else {
+            $this->report->count('Proposals made (sent)');
+        }
         if (abs($proposal->itemsTotal() - (float) $package['total_amount']) > 0.01) {
             $this->report->review('Total differs from Bonsai', "{$line}: here {$proposal->itemsTotal()}, Bonsai {$package['total_amount']}");
         }

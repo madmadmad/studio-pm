@@ -8,6 +8,7 @@ use App\Models\Service;
 use App\Services\BonsaiImport\BonsaiProposalDrafts;
 use App\Services\BonsaiImport\ImportRecords;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 // bonsai:proposal-drafts: a Bonsai proposal still out with the client,
@@ -69,6 +70,30 @@ class BonsaiProposalDraftsTest extends TestCase
         // Accepted later: its five hours count on the project.
         $proposal->update(['status' => 'accepted']);
         $this->assertEquals(5, $project->fresh()->proposedHours());
+    }
+
+    public function test_underway_projects_get_accepted_line_items_and_their_budget(): void
+    {
+        $company = Company::create(['name' => 'Acme']);
+        $project = $company->projects()->create(['name' => 'ProTurf SAP Feed Updates', 'status' => 'ongoing', 'budget' => 100]);
+        (new ImportRecords)->remember('project:777', $project);
+        $bonsai = $this->bonsai();
+        $bonsai[0]['status'] = 'accepted';
+        $bonsai[0]['accepted_at'] = '2026-11-18T14:00:00.000Z';
+        Notification::fake();
+
+        $report = app(BonsaiProposalDrafts::class)->run($bonsai, [481940], true, accept: true, scope: false);
+
+        $proposal = Proposal::sole();
+        $this->assertSame('accepted', $proposal->status);
+        $this->assertSame('2026-11-18', $proposal->accepted_at->toDateString());
+        $this->assertSame('', $proposal->body);
+        $this->assertNull($proposal->disclaimer);
+        $this->assertCount(2, $proposal->items);
+        $this->assertEquals(1250, $project->fresh()->budget);
+        $this->assertSame('ongoing', $project->fresh()->status, 'the project\'s status is left alone');
+        $this->assertSame(1, $report->counts['Proposals made (accepted, as in Bonsai)']);
+        Notification::assertNothingSent();
     }
 
     public function test_one_with_no_project_here_is_left_out(): void

@@ -15,6 +15,8 @@ class ImportBonsaiProposalDrafts extends Command
         {--proposals= : Bonsai\'s proposal list (JSON, from its /api/v1/proposals)}
         {--id=* : The Bonsai proposal ids to make (one --id for each)}
         {--disk= : Read the file from this storage disk (a path on it)}
+        {--accept : Projects already underway: make them Accepted, adding each estimate to its project\'s budget (no notification)}
+        {--without-scope : Only the line items: no scope of work or disclaimer}
         {--force : Make them for real}';
 
     protected $description = 'Make Bonsai proposals still out with the client again as the app\'s own (a dry run unless --force)';
@@ -32,7 +34,7 @@ class ImportBonsaiProposalDrafts extends Command
         }
 
         $commit = (bool) $this->option('force');
-        $report = $drafts->run($proposals, array_map('intval', $this->option('id')), $commit);
+        $report = $drafts->run($proposals, array_map('intval', $this->option('id')), $commit, (bool) $this->option('accept'), ! $this->option('without-scope'));
 
         $this->line($report->render(full: true));
         $this->info($commit ? 'Made.' : 'Dry run finished; nothing was saved. Run again with --force.');
