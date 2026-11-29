@@ -15,11 +15,12 @@
     background-color: var(--color-surface);
     border-radius: var(--radius-base);
 
-    // Takes the row's spare width, so the search, a category select and
-    // the pills stay on one row as long as they fit; when they don't, it
-    // shrinks to its basis before the pills wrap below as one group.
+    // Takes the row's spare width, so the search, a select and the pills
+    // stay on one row as long as they fit: it gives up width first, down
+    // to its basis (still room for a short name), before the pills wrap
+    // below as one group.
     &__search {
-        flex: 1 1 14rem; // one-off: room for a project or client name
+        flex: 1 1 10rem; // one-off: the narrowest it gets before the row wraps
         min-width: 0;
         max-width: 28rem;
     }
