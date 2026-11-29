@@ -371,6 +371,10 @@ class BonsaiImport
                 $this->report->review('Billable with no client (imported as ours)', $line);
             }
             $projectName = trim($r['project']) ?: ($billable ? 'Rebilled expenses' : '');
+            // Bonsai's Shared Costs "project" is no project here.
+            if (preg_match(BonsaiRules::SHARED_COSTS, $projectName)) {
+                $projectName = '';
+            }
             $project = $company && $projectName !== '' ? $this->project($company, $projectName, null) : null;
 
             $price = $this->cents($r['sales_price']) ?: $cents;
@@ -716,7 +720,8 @@ class BonsaiImport
             $projectName = trim($row['contractor_project_name']);
             $isHosting = str_starts_with($projectName, 'Hosting');
             $sharedCosts = preg_match(BonsaiRules::SHARED_COSTS, $projectName) ? $this->sharedCosts : null;
-            $project = $isHosting ? null : $this->project($company, $projectName ?: 'Bonsai invoices', $inv['project_id'] ? (int) $inv['project_id'] : null);
+            // Hosting and Shared Costs invoices go on no project (their category says what they are).
+            $project = $isHosting || $sharedCosts ? null : $this->project($company, $projectName ?: 'Bonsai invoices', $inv['project_id'] ? (int) $inv['project_id'] : null);
             if ($project && in_array($row['status'], ['outstanding', 'overdue'], true) && $project->status !== 'active') {
                 $project->update(['status' => 'active']);
             }

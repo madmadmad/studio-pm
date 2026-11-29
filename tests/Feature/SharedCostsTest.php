@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Models\InvoiceCategory;
+use App\Models\Project;
 use App\Models\Transaction;
 use App\Services\BonsaiImport\BonsaiImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,6 +111,8 @@ class SharedCostsTest extends TestCase
         $invoice = Invoice::whereDate('issued_on', '2026-09-30')->sole();
         $this->assertSame($this->sharedCosts()->id, $invoice->category_id);
         $this->assertSame(1, $report->counts['Invoices, shared costs (a cost recovery, not income)']);
+        $this->assertNull($invoice->project_id);
+        $this->assertFalse(Project::where('name', 'Madhouse Shared Costs')->exists());
         $this->assertSame(0, Transaction::where('invoice_id', $invoice->id)->count());
         $this->assertSame(-5000, Account::forKey('shared_costs_recovered')->netDebitCents());
     }

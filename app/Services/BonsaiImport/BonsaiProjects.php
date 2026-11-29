@@ -79,6 +79,12 @@ class BonsaiProjects
 
             return;
         }
+        // Costs billed on to Madhouse Films: an invoice category here, not a project.
+        if (preg_match(BonsaiRules::SHARED_COSTS, (string) $p['title'])) {
+            $this->report->skip('Shared Costs (an invoice category here, not a project)', $line);
+
+            return;
+        }
 
         $name = trim((string) $p['title']);
         $status = $this->status($p, $column);
