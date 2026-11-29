@@ -83,6 +83,10 @@ class BonsaiRules
         '7662896' => 'Second copy of Luettke Studio\'s $250 of 2026-08-27 (the bank paid it once)',
     ];
 
+    // A Bonsai project of costs billed on to Madhouse Films at cost: its
+    // invoices are Shared Costs (a cost recovery, not income).
+    public const SHARED_COSTS = '/shared costs/i';
+
     // How long after an invoice's date an expense can still be on it.
     public const ATTACH_GRACE_DAYS = 14;
 

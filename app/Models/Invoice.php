@@ -498,10 +498,11 @@ class Invoice extends Model
 
         // The amount received includes any sales tax; the tax is noted
         // apart, since it's owed to the state rather than earned. Part of
-        // the total carries its share of the tax and the taxable sales.
+        // the total carries its share of the tax and the taxable sales. A
+        // cost recovery (Shared Costs) isn't income: no income record.
         $total = $this->total();
         $share = $total > 0 ? min(1, $baseAmount / $total) : 1;
-        Transaction::create([
+        $this->recoversCosts() || Transaction::create([
             'type' => 'income',
             'amount' => $baseAmount,
             'tax_amount' => min(round($this->taxAmount() * $share, 2), $baseAmount),
@@ -516,6 +517,17 @@ class Invoice extends Model
         if ($paidInFull) {
             $this->expenses()->update(['billing_status' => 'billed_and_paid']);
         }
+    }
+
+    // Whether it bills costs on at cost (its category posts to an expense
+    // account, as Shared Costs does): its payments reduce those costs
+    // rather than count as income.
+    // (Looked up afresh: the category it always loads has only its name.)
+    public function recoversCosts(): bool
+    {
+        $accountId = $this->category_id ? InvoiceCategory::whereKey($this->category_id)->value('revenue_account_id') : null;
+
+        return $accountId !== null && Account::whereKey($accountId)->value('type') === Account::EXPENSE;
     }
 
     // Its payments cover the total (to the cent).

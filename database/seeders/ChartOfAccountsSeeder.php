@@ -112,6 +112,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['6410', 'Utilities', 'expense', null, null],
             ['6420', 'Wages', 'expense', 'wages', 'Employee wages (payroll). Officer salary is Officer Compensation.'],
             ['6430', 'Work Devices & Software', 'expense', null, null],
+            ['6450', 'Shared Costs Recovered', 'expense', 'shared_costs_recovered', 'Madhouse Films\' share of costs the studio pays and bills on at cost (Google Workspace, Slack, Harvest, accounting, property tax): the "Shared Costs" invoices. A credit that reduces operating expenses -- not income.'],
             ['6990', 'Uncategorized Expense', 'expense', 'uncategorized_expense', 'Expenses with no category, or a category with no account. Reclassify before closing a period.'],
         ],
     ];

@@ -120,7 +120,7 @@ function MappingTable({ title, hint, rows, columns, accounts, endpoint, onSaved 
                                             ) : (
                                             <AccountSelect
                                                 accounts={accounts}
-                                                filter={(a) => a.type === type}
+                                                filter={(a) => [].concat(type).includes(a.type)}
                                                 value={row[field]}
                                                 blankLabel={blankLabel}
                                                 label={`${row.name}: ${heading}`}
@@ -177,9 +177,9 @@ function MappingsTab({ accounts, fallbacks, ...props }) {
             />
             <MappingTable
                 title="Invoice categories"
-                hint={`Where an invoice's income posts when its lines don't say otherwise. Project work (no category) is ${fallbacks.revenue}.`}
+                hint={`Where an invoice's income posts when its lines don't say otherwise. Project work (no category) is ${fallbacks.revenue}. An expense account makes its invoices a cost recovery (Shared Costs): their payments reduce that cost and don't count as income.`}
                 rows={invoiceCategories}
-                columns={[['revenue_account_id', 'Revenue account', 'income', `${fallbacks.revenue} (default)`]]}
+                columns={[['revenue_account_id', 'Revenue account', ['income', 'expense'], `${fallbacks.revenue} (default)`]]}
                 accounts={accounts}
                 endpoint="/api/account-mappings/invoice-categories"
                 onSaved={replaceIn(setInvoiceCategories)}

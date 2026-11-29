@@ -1,0 +1,116 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Account;
+use App\Models\Company;
+use App\Models\Invoice;
+use App\Models\InvoiceCategory;
+use App\Models\Transaction;
+use App\Services\BonsaiImport\BonsaiImport;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+// Shared Costs: what the studio pays for Madhouse Films too and bills on at
+// cost. Their payments reduce Shared Costs Recovered (an expense account)
+// and never count as income.
+class SharedCostsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function sharedCosts(): InvoiceCategory
+    {
+        return InvoiceCategory::where('name', 'Shared Costs')->with('revenueAccount')->sole();
+    }
+
+    private function invoice(Company $company, ?int $categoryId, ?int $projectId = null, float $amount = 127): Invoice
+    {
+        $invoice = $company->invoices()->create([
+            'category_id' => $categoryId, 'project_id' => $projectId, 'status' => 'sent',
+            'issued_on' => '2026-11-28', 'due_on' => '2026-12-28', 'payment_terms' => 'net_30',
+        ]);
+        $invoice->items()->create(['description' => 'Google Workspace', 'amount' => $amount, 'position' => 0]);
+
+        return $invoice;
+    }
+
+    public function test_the_category_and_its_account_are_there(): void
+    {
+        $category = $this->sharedCosts();
+
+        $this->assertSame('shared_costs_recovered', $category->revenueAccount->system_key);
+        $this->assertSame(Account::EXPENSE, $category->revenueAccount->type);
+    }
+
+    public function test_a_payment_reduces_the_costs_and_is_not_income(): void
+    {
+        $films = Company::create(['name' => 'Madhouse Films']);
+        $invoice = $this->invoice($films, $this->sharedCosts()->id);
+
+        $invoice->fresh()->recordPayment('ach', 127);
+
+        $this->assertSame(-12700, Account::forKey('shared_costs_recovered')->netDebitCents());
+        $this->assertSame(0, Account::forKey('service_revenue')->netDebitCents());
+        $this->assertSame(0, Transaction::where('type', 'income')->count());
+        $this->assertSame('paid', $invoice->fresh()->status);
+    }
+
+    public function test_project_work_still_counts_as_income(): void
+    {
+        $invoice = $this->invoice(Company::create(['name' => 'Acme']), null);
+
+        $invoice->fresh()->recordPayment('ach', 127);
+
+        $this->assertSame(-12700, Account::forKey('service_revenue')->netDebitCents());
+        $this->assertSame(1, Transaction::where('type', 'income')->count());
+    }
+
+    public function test_the_old_ones_move_over_with_their_payments(): void
+    {
+        $films = Company::create(['name' => 'Madhouse Films']);
+        $shared = $films->projects()->create(['name' => 'Madhouse Shared Costs']);
+        $work = $films->projects()->create(['name' => 'Films Website']);
+        $old = $this->invoice($films, null, $shared->id);
+        $old->items()->create(['description' => 'Late fee', 'amount' => 1.5, 'position' => 1, 'revenue_account_id' => Account::forKey('late_fee_income')->id]);
+        $old->fresh()->recordPayment('ach', 128.5);
+        $website = $this->invoice($films, null, $work->id, 4000);
+        $website->fresh()->recordPayment('ach', 4000);
+
+        $args = ['category' => 'Shared Costs', '--company' => 'Madhouse Films', '--project' => ['Madhouse Shared Costs']];
+        $this->artisan('invoices:recategorize', $args)->assertSuccessful();
+        $this->assertNull($old->fresh()->category_id, 'a dry run changes nothing');
+
+        $this->artisan('invoices:recategorize', [...$args, '--force' => true])->assertSuccessful();
+
+        $this->assertSame($this->sharedCosts()->id, $old->fresh()->category_id);
+        $this->assertNull($website->fresh()->category_id);
+        $this->assertSame(-12700, Account::forKey('shared_costs_recovered')->netDebitCents());
+        $this->assertSame(-150, Account::forKey('late_fee_income')->netDebitCents());
+        $this->assertSame(-400000, Account::forKey('service_revenue')->netDebitCents());
+        $this->assertSame(0, Transaction::where('invoice_id', $old->id)->count());
+        $this->assertSame(1, Transaction::where('invoice_id', $website->id)->count());
+    }
+
+    public function test_the_bonsai_import_puts_a_shared_costs_project_there(): void
+    {
+        $dir = base_path('tests/Fixtures/bonsai');
+        $csv = tempnam(sys_get_temp_dir(), 'invoices-');
+        // The open Website Maintenance invoice, as a paid shared-costs one.
+        file_put_contents($csv, str_replace(
+            'outstanding,50.0,50.0,0.0,0.0,0.0,0.0,1.5,true,"",USD,2026-09-30,2026-10-30,"",1002,Website Maintenance',
+            'paid,50.0,0,0.0,0.0,50.0,50.0,0.0,true,marked_as_paid,USD,2026-09-30,2026-10-30,2026-10-05 15:00:00 UTC,1002,Madhouse Shared Costs',
+            file_get_contents("{$dir}/invoices.csv"),
+        ));
+        try {
+            $report = app(BonsaiImport::class)->run("{$dir}/expenses.csv", $csv, "{$dir}/items.jsonl", '2025-01-01', true);
+        } finally {
+            @unlink($csv);
+        }
+
+        $invoice = Invoice::whereDate('issued_on', '2026-09-30')->sole();
+        $this->assertSame($this->sharedCosts()->id, $invoice->category_id);
+        $this->assertSame(1, $report->counts['Invoices, shared costs (a cost recovery, not income)']);
+        $this->assertSame(0, Transaction::where('invoice_id', $invoice->id)->count());
+        $this->assertSame(-5000, Account::forKey('shared_costs_recovered')->netDebitCents());
+    }
+}

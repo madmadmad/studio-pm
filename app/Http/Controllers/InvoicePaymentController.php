@@ -54,10 +54,11 @@ class InvoicePaymentController extends Controller
             ]);
 
             // The income record runs negative, with its share of the tax,
-            // so the older reports net it out.
+            // so the older reports net it out -- none for a cost recovery
+            // (Shared Costs), whose payments weren't income.
             $total = $invoice->total();
             $share = $total > 0 ? min(1, $amount / $total) : 1;
-            Transaction::create([
+            $invoice->recoversCosts() || Transaction::create([
                 'type' => 'income',
                 'amount' => -$amount,
                 'tax_amount' => -round($invoice->taxAmount() * $share, 2),

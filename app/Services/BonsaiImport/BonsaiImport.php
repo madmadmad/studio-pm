@@ -97,6 +97,9 @@ class BonsaiImport
     // Catching up on Bonsai since the last import (withCatchUp).
     private bool $catchUp = false;
 
+    // Where costs billed on to Madhouse Films go (BonsaiRules::SHARED_COSTS).
+    private ?InvoiceCategory $sharedCosts = null;
+
     public function __construct(private Ledger $ledger) {}
 
     // Catching up after the books are live, rather than importing fresh:
@@ -673,6 +676,7 @@ class BonsaiImport
         $taken = array_flip(Invoice::whereNotNull('invoice_number')->pluck('invoice_number')->all());
         $nextFree = max(array_merge([999], array_keys($taken), array_map(fn ($i) => (int) $i['invoice_number'], $invoices))) + 1;
         $hosting = InvoiceCategory::where('name', 'Hosting')->first();
+        $this->sharedCosts = InvoiceCategory::where('name', 'Shared Costs')->with('revenueAccount')->first();
 
         foreach ($invoices as $inv) {
             $row = $invoiceRows[$inv['bonsai_id']] ?? null;
@@ -711,6 +715,7 @@ class BonsaiImport
             $company = $this->companiesByBonsai[$inv['company_id']];
             $projectName = trim($row['contractor_project_name']);
             $isHosting = str_starts_with($projectName, 'Hosting');
+            $sharedCosts = preg_match(BonsaiRules::SHARED_COSTS, $projectName) ? $this->sharedCosts : null;
             $project = $isHosting ? null : $this->project($company, $projectName ?: 'Bonsai invoices', $inv['project_id'] ? (int) $inv['project_id'] : null);
             if ($project && in_array($row['status'], ['outstanding', 'overdue'], true) && $project->status !== 'active') {
                 $project->update(['status' => 'active']);
@@ -729,7 +734,7 @@ class BonsaiImport
             $invoice = new Invoice([
                 'company_id' => $company->id,
                 'project_id' => $project?->id,
-                'category_id' => $isHosting ? $hosting?->id : null,
+                'category_id' => $isHosting ? $hosting?->id : $sharedCosts?->id,
                 'contact_id' => $company->contacts()->whereRaw('lower(email) = ?', [strtolower((string) $inv['client_email'])])->value('id'),
                 'status' => $row['status'] === 'paid' ? 'paid' : 'sent',
                 'issued_on' => $inv['issued_date'],
@@ -748,6 +753,9 @@ class BonsaiImport
             $lines = $this->lines($invoice, $inv, $company, $projectName);
             $lines = $this->fillGap($invoice, $lines, $row, $company, $projectName, $label);
             $this->tax($invoice, $lines, $row, $label);
+            if ($sharedCosts?->revenueAccount) {
+                $this->recoverCosts($invoice, $sharedCosts->revenueAccount);
+            }
 
             $invoice->unsetRelations();
             $totalCents = $this->cents($row['total_amount']);
@@ -773,6 +781,16 @@ class BonsaiImport
                 }
             }
         }
+    }
+
+    // Shared Costs: every line but a late fee credits the costs recovered
+    // (ordinary lines, a discount making up a gap, a rebilled expense).
+    private function recoverCosts(Invoice $invoice, Account $account): void
+    {
+        $lateFee = Account::forKey('late_fee_income')->id;
+        $invoice->items()->where(fn ($q) => $q->whereNull('revenue_account_id')->orWhere('revenue_account_id', '!=', $lateFee))
+            ->update(['revenue_account_id' => $account->id]);
+        $this->report->count('Invoices, shared costs (a cost recovery, not income)');
     }
 
     // Catching up on an invoice already here: Bonsai has taken its payment
@@ -1033,8 +1051,9 @@ class BonsaiImport
         $this->report->count('Payments');
 
         // The income record the app writes with every payment (the income
-        // charts and reports read these; the ledger posts the payment).
-        Transaction::create([
+        // charts and reports read these; the ledger posts the payment) --
+        // none for a cost recovery, which isn't income.
+        $invoice->recoversCosts() || Transaction::create([
             'type' => 'income',
             'amount' => Money::fromCents($totalCents),
             'tax_amount' => min($invoice->taxAmount(), $totalCents / 100),

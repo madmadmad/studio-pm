@@ -45,7 +45,9 @@ class AccountMappingController extends Controller
 
     public function invoiceCategory(Request $request, InvoiceCategory $invoiceCategory)
     {
-        $data = $request->validate(['revenue_account_id' => $this->postable(Account::INCOME)]);
+        // Income, or an expense account for invoices that bill costs on at
+        // cost (Shared Costs: their payments reduce the costs).
+        $data = $request->validate(['revenue_account_id' => $this->postable([Account::INCOME, Account::EXPENSE])]);
 
         $invoiceCategory->update($data);
 
@@ -54,13 +56,13 @@ class AccountMappingController extends Controller
 
     // An active account of the type, and not a group heading (nothing
     // posts to those).
-    private function postable(string $type): array
+    private function postable(string|array $types): array
     {
         return [
             'sometimes',
             'nullable',
             'integer',
-            Rule::exists('accounts', 'id')->where('type', $type)->where('is_active', true),
+            Rule::exists('accounts', 'id')->whereIn('type', (array) $types)->where('is_active', true),
             function (string $attribute, $value, $fail) {
                 if ($value && Account::where('parent_id', $value)->exists()) {
                     $fail('Pick an account, not a group heading.');

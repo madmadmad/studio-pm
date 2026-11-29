@@ -102,8 +102,12 @@ class AccountMappingTest extends TestCase
         $this->actingAs($manager)->patchJson("/api/account-mappings/services/{$service->id}", ['revenue_account_id' => $adManagement->id])->assertOk();
         $this->assertSame($adManagement->id, $service->fresh()->revenue_account_id);
 
-        $this->actingAs($manager)->patchJson("/api/account-mappings/invoice-categories/{$hosting->id}", ['revenue_account_id' => Account::forKey('hosting_cost')->id])
+        // Income, or an expense account for invoices that recover costs
+        // (Shared Costs) -- never a bank account or the like.
+        $this->actingAs($manager)->patchJson("/api/account-mappings/invoice-categories/{$hosting->id}", ['revenue_account_id' => Account::forKey('checking')->id])
             ->assertUnprocessable();
+        $this->actingAs($manager)->patchJson("/api/account-mappings/invoice-categories/{$hosting->id}", ['revenue_account_id' => Account::forKey('shared_costs_recovered')->id])
+            ->assertOk();
         $this->actingAs($manager)->patchJson("/api/account-mappings/invoice-categories/{$hosting->id}", ['revenue_account_id' => null])->assertOk();
         $this->assertNull($hosting->fresh()->revenue_account_id);
     }
