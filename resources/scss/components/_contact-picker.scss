@@ -1,0 +1,37 @@
+// Who an invoice or proposal goes to (Components/ContactPicker): the
+// client's contacts as .recipient-chip toggles, numbered in the order
+// picked when there's more than one.
+
+.contact-picker {
+    min-width: 0;
+
+    &__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1-5);
+    }
+
+    &__order {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.25rem; // one-off: a round count that fits two digits
+        height: 1.25rem;
+        padding: 0 var(--space-1);
+        font-size: var(--font-size-xs);
+        line-height: 1;
+        font-weight: var(--font-weight-semibold, 600);
+        color: var(--color-primary-on);
+        background-color: var(--color-primary);
+        border-radius: var(--radius-pill);
+    }
+
+    &__chip--no-email {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    &--empty {
+        padding-block: var(--space-2);
+    }
+}

@@ -39,7 +39,7 @@ class CreateRepeatInvoices extends Command
                     'type' => InvoiceSend::TYPE_EMAIL,
                     'status' => InvoiceSend::STATUS_SCHEDULED,
                     'scheduled_for' => Carbon::parse($issuedOn->toDateString().' 09:00', 'America/New_York')->utc(),
-                    'recipients' => array_filter([$copy->billingContact()?->email]),
+                    'recipients' => $copy->recipientEmails(),
                     'cc' => $email['cc'],
                     'subject' => $email['subject'],
                     'message' => $email['message'],

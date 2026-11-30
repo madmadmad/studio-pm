@@ -255,27 +255,29 @@ class InvoiceReminderTest extends TestCase
 
     // With no earlier email send to copy CCs from, a reminder still reaches
     // the client's other billing contacts.
-    public function test_a_reminder_ccs_the_other_billing_contacts(): void
+    public function test_a_reminder_goes_to_everyone_the_invoice_goes_to(): void
     {
         Mail::fake();
         $invoice = $this->makeSentInvoice();
-        $invoice->company->contacts()->create(['name' => 'Priya Sen', 'email' => 'priya@alderfinch.co', 'is_billing' => true]);
+        $priya = $invoice->company->contacts()->create(['name' => 'Priya Sen', 'email' => 'priya@alderfinch.co', 'is_billing' => true]);
         $invoice->company->contacts()->create(['name' => 'Not Billing', 'email' => 'other@alderfinch.co']);
+        $invoice->update(['contact_ids' => [$invoice->contact_id, $priya->id]]);
         $this->travelToDueOffset(0);
 
         $this->artisan('invoices:send-reminders');
 
-        $send = $invoice->invoiceSends()->where('reminder_rule', 'due_0')->first();
-        $this->assertSame(['priya@alderfinch.co'], $send->cc);
-        Mail::assertQueued(InvoiceEmail::class, fn ($mail) => $mail->hasCc('priya@alderfinch.co') && ! $mail->hasCc('other@alderfinch.co'));
+        Mail::assertQueued(InvoiceEmail::class, fn ($mail) => $mail->hasTo('ap@alderfinch.co') && $mail->hasTo('priya@alderfinch.co') && ! $mail->hasTo('other@alderfinch.co'));
     }
 
-    public function test_billing_cc_emails_skip_the_to_address_and_contacts_without_email(): void
+    public function test_with_no_one_picked_it_goes_to_every_billing_contact(): void
     {
-        $invoice = $this->makeSentInvoice();
+        $invoice = $this->makeSentInvoice(['contact_id' => null]);
         $invoice->company->contacts()->create(['name' => 'Priya Sen', 'email' => 'priya@alderfinch.co', 'is_billing' => true]);
         $invoice->company->contacts()->create(['name' => 'No Email', 'is_billing' => true]);
+        $invoice->company->contacts()->create(['name' => 'Not Billing', 'email' => 'other@alderfinch.co']);
 
-        $this->assertSame(['priya@alderfinch.co'], $invoice->fresh(['company.contacts', 'contact'])->billingCcEmails());
+        $fresh = $invoice->fresh(['company.contacts', 'contact']);
+        $this->assertSame(['ap@alderfinch.co', 'priya@alderfinch.co'], $fresh->recipientEmails());
+        $this->assertSame('AP', $fresh->billingContact()->name);
     }
 }

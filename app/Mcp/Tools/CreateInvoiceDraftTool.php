@@ -44,6 +44,8 @@ class CreateInvoiceDraftTool extends StudioTool
             'company_id' => ['required', 'integer', 'exists:companies,id'],
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('company_id', $company?->id)],
             'contact_id' => ['nullable', 'integer', Rule::exists('contacts', 'id')->where('company_id', $company?->id)],
+            'contact_ids' => ['nullable', 'array'],
+            'contact_ids.*' => ['integer', Rule::exists('contacts', 'id')->where('company_id', $company?->id)],
             'category' => ['nullable', 'string', Rule::in($categories->values()->all())],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.description' => ['required', 'string', 'max:255'],
@@ -77,7 +79,7 @@ class CreateInvoiceDraftTool extends StudioTool
             $invoice = $company->invoices()->create([
                 'project_id' => $data['project_id'] ?? null,
                 'category_id' => isset($data['category']) ? $categories->search($data['category']) : null,
-                'contact_id' => $data['contact_id'] ?? null,
+                'contact_ids' => $data['contact_ids'] ?? (isset($data['contact_id']) ? [$data['contact_id']] : null),
                 'status' => 'draft',
                 // Paying online by card is always offered.
                 'surcharge' => true,
@@ -138,7 +140,8 @@ class CreateInvoiceDraftTool extends StudioTool
             ]))->description('The line items; the invoice total is their sum (plus any tax).')->required(),
             'project_id' => $schema->integer()->description('One of this client\'s projects it\'s for (from list_projects). Only for project work: leave out for Hosting and Shared Costs.'),
             'category' => $schema->string()->description('"Hosting" for hosting; "Shared Costs" for costs billed on to Madhouse Films at cost (its share of shared software, accounting and the like). Leave out for project work.'),
-            'contact_id' => $schema->integer()->description('Who at the client it goes to (from list_contacts). Defaults to their billing contact when sent.'),
+            'contact_ids' => $schema->array()->items($schema->integer())->description('Who at the client it goes to, any number (IDs from list_contacts); the first is who the email greets. Leave out for the client\'s billing contacts.'),
+            'contact_id' => $schema->integer()->description('One contact it goes to (or use contact_ids for several).'),
             'issued_on' => $schema->string()->description('The issue date, YYYY-MM-DD. Defaults to today. For a repeating invoice, the date the client should next be billed.'),
             'payment_terms' => $schema->string()->enum(array_column(PaymentTerms::cases(), 'value'))->description('Defaults to the client\'s terms. "custom" needs due_on.'),
             'due_on' => $schema->string()->description('The due date, YYYY-MM-DD, only with payment_terms "custom".'),

@@ -7,6 +7,7 @@ import SettingsSection from '../../Components/SettingsSection';
 import InvoiceLineItems from '../../Components/InvoiceLineItems';
 import EmptyState from '../../Components/EmptyState';
 import { TaxRow, TaxToggle, useSalesTax } from '../../Components/InvoiceTax';
+import ContactPicker from '../../Components/ContactPicker';
 import { InvoiceCategoryBadge, InvoiceCategorySelect, PROJECT_WORK, RepeatIcon, useInvoiceCategories } from '../../Components/InvoiceCategory';
 import InvoiceDateFields, { useInvoiceDateFields } from '../../Components/InvoiceDateFields';
 import { InvoiceStatusBadge } from '../../Components/StatusBadges';
@@ -96,7 +97,7 @@ function InvoiceMonth({ month, totals }) {
 function emptyDraft() {
     const issuedOn = todayLocal();
     return {
-        company_id: '', contact_id: '', items: [{ description: '', amount: '' }], tax_rate: null, tax_name: null,
+        company_id: '', contact_ids: [], items: [{ description: '', amount: '' }], tax_rate: null, tax_name: null,
         issued_on: issuedOn, payment_terms: 'net_30', due_on: calculateDueDate(issuedOn, 'net_30'),
     };
 }
@@ -168,17 +169,20 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
         setTimeout(() => setCopiedId((id) => (id === invoice.id ? null : id)), 1500);
     }
 
-    function billingContactFor(companyId) {
-        const company = companies.find((c) => String(c.id) === String(companyId));
-        return company?.contacts?.find((c) => c.is_billing);
-    }
     const contactsForCompany = companies.find((c) => String(c.id) === String(draft.company_id))?.contacts || [];
+
+    // A client's billing contacts with an email -- who a new invoice starts
+    // out going to.
+    function billingContactIds(companyId) {
+        const company = companies.find((c) => String(c.id) === String(companyId));
+        return (company?.contacts || []).filter((c) => c.is_billing && c.email).map((c) => c.id);
+    }
 
     const dateFields = useInvoiceDateFields(draft, (patch) => setDraft((current) => ({ ...current, ...patch })));
 
     function handleCompanyChange(value) {
-        const billingContact = billingContactFor(value);
-        setDraft({ ...draft, company_id: value, contact_id: billingContact ? String(billingContact.id) : '' });
+        // The client's billing contacts start ticked; untick or add others.
+        setDraft({ ...draft, company_id: value, contact_ids: billingContactIds(value) });
 
         const company = companies.find((c) => String(c.id) === String(value));
         if (company) {
@@ -192,13 +196,12 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
             if (tray.length > 0) {
                 const companyIds = [...new Set(tray.map((t) => t.company_id))];
                 const singleCompanyId = companyIds.length === 1 ? String(companyIds[0]) : '';
-                const billingContact = singleCompanyId ? billingContactFor(singleCompanyId) : null;
                 const company = singleCompanyId ? companies.find((c) => String(c.id) === singleCompanyId) : null;
                 const issuedOn = todayLocal();
                 const terms = company?.effective_payment_terms || 'net_30';
                 setDraft({
                     company_id: singleCompanyId,
-                    contact_id: billingContact ? String(billingContact.id) : '',
+                    contact_ids: singleCompanyId ? billingContactIds(singleCompanyId) : [],
                     items: tray.map((t) => ({
                         description: t.description,
                         amount: String(t.amount.toFixed(2)),
@@ -274,7 +277,7 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
         setError('');
         try {
             const invoice = await api.post(`/api/companies/${draft.company_id}/invoices`, {
-                contact_id: draft.contact_id || null,
+                contact_ids: draft.contact_ids,
                 category_id: draft.category_id || null,
                 tax: draft.tax_rate != null,
                 issued_on: draft.issued_on,
@@ -363,22 +366,17 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                             <option value="">Select client</option>
                             {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
-                        <select
-                            value={draft.contact_id}
-                            disabled={!draft.company_id}
-                            onChange={(e) => setDraft({ ...draft, contact_id: e.target.value })}
-                            className="input"
-                        >
-                            <option value="">
-                                {draft.company_id ? 'Bill to (no specific contact)' : 'Select a client first'}
-                            </option>
-                            {contactsForCompany.map((contact) => (
-                                <option key={contact.id} value={contact.id}>
-                                    {contact.name}{contact.email ? ` (${contact.email})` : ''}
-                                </option>
-                            ))}
-                        </select>
                         <InvoiceCategorySelect value={draft.category_id ?? ''} onChange={(value) => setDraft({ ...draft, category_id: value })} />
+                        <div className="invoice-form__recipients">
+                            <label className="label">Send to</label>
+                            <ContactPicker
+                                contacts={contactsForCompany}
+                                value={draft.contact_ids}
+                                disabled={!draft.company_id}
+                                onChange={(contact_ids) => setDraft({ ...draft, contact_ids })}
+                                defaultLabel="the client's billing contacts"
+                            />
+                        </div>
                     </div>
 
                     <SettingsSection title="Dates & terms">

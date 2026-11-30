@@ -46,7 +46,7 @@ class DispatchScheduledInvoiceSends extends Command
                     return;
                 }
 
-                if (! $invoice->billingContact()?->email) {
+                if ($invoice->recipientEmails() === []) {
                     $this->skip($invoiceSend, $invoice, 'The invoice no longer has a contact with an email address.');
 
                     return;

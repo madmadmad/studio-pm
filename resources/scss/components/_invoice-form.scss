@@ -15,6 +15,12 @@
         gap: var(--space-3);
     }
 
+    // Who it goes to (Components/ContactPicker): a row of its own, under
+    // the client and category.
+    &__recipients {
+        grid-column: 1 / -1;
+    }
+
     // One line item (Components/InvoiceLineItems), laid out like a proposal
     // line (components/_proposal-form): a drag handle, then a 12-column grid
     // -- the description across the first nine columns and the amount at

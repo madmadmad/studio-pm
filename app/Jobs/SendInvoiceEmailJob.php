@@ -48,9 +48,10 @@ class SendInvoiceEmailJob implements ShouldQueue
             return;
         }
 
-        $recipient = $invoice->billingContact();
+        // Everyone it goes to (HasRecipients), as they stand now.
+        $to = $invoice->recipientEmails();
 
-        if (! $recipient?->email) {
+        if ($to === []) {
             $invoiceSend->update(['status' => InvoiceSend::STATUS_CANCELLED, 'failure_reason' => 'Invoice has no contact with an email address.']);
 
             return;
@@ -65,12 +66,12 @@ class SendInvoiceEmailJob implements ShouldQueue
                 reminderLabel: $invoiceSend->type === InvoiceSend::TYPE_REMINDER ? $this->reminderLabel($invoiceSend->reminder_rule) : null,
             );
 
-            Mail::to($recipient->email)->send($mail);
+            Mail::to($to)->send($mail);
 
             $invoiceSend->update([
                 'status' => InvoiceSend::STATUS_SENT,
                 'sent_at' => now(),
-                'recipients' => [$recipient->email],
+                'recipients' => $to,
             ]);
 
             if (! $invoice->sent_at) {

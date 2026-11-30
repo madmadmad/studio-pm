@@ -1,3 +1,4 @@
+import ContactPicker from './ContactPicker';
 import { useEffect, useState } from 'react';
 import { Check, Copy, DownloadSimple, Eye, PaperPlaneTilt, PencilSimple } from '@phosphor-icons/react';
 import Button from './Button';
@@ -28,7 +29,8 @@ import { hasQueuedEmail, waitForQueuedSend } from '../lib/invoiceSends';
 
 function editFormFrom(invoice) {
     return {
-        contact_id: invoice.contact_id ? String(invoice.contact_id) : '',
+        // Who it goes to now, ticked -- picked ones, else the billing contacts.
+        contact_ids: invoice.contact_ids ?? (invoice.recipient_list ?? []).map((r) => r.id),
         category_id: invoice.category_id ? String(invoice.category_id) : '',
         tax_rate: invoice.tax_rate,
         tax_name: invoice.tax_name,
@@ -286,7 +288,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
         setError('');
         try {
             await api.patch(`/api/invoices/${invoice.id}`, {
-                contact_id: form.contact_id || null,
+                contact_ids: form.contact_ids,
                 category_id: form.category_id || null,
                 tax: form.tax_rate != null,
                 issued_on: form.issued_on,
@@ -373,19 +375,16 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                 {editing ? (
                     <div className={`${bare ? 'drawer__section' : section} invoice-form`}>
                         <div className="invoice-form__section invoice-form__parties">
-                            <select
-                                value={form.contact_id}
-                                onChange={(e) => setForm({ ...form, contact_id: e.target.value })}
-                                className="input"
-                            >
-                                <option value="">Bill to (no specific contact)</option>
-                                {invoice.company.contacts.map((contact) => (
-                                    <option key={contact.id} value={contact.id}>
-                                        {contact.name}{contact.email ? ` (${contact.email})` : ''}
-                                    </option>
-                                ))}
-                            </select>
                             <InvoiceCategorySelect value={form.category_id} onChange={(value) => setForm({ ...form, category_id: value })} />
+                            <div className="invoice-form__recipients">
+                                <label className="label">Send to</label>
+                                <ContactPicker
+                                    contacts={invoice.company.contacts}
+                                    value={form.contact_ids}
+                                    onChange={(contact_ids) => setForm({ ...form, contact_ids })}
+                                    defaultLabel="the client's billing contacts"
+                                />
+                            </div>
                         </div>
 
                         <SettingsSection title="Dates & terms">

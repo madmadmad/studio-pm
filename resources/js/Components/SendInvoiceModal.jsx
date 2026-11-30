@@ -12,21 +12,11 @@ import { hasQueuedEmail, waitForQueuedSend } from '../lib/invoiceSends';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function resolveBillingContact(invoice) {
-    return invoice.contact
-        || invoice.company.contacts.find((c) => c.is_billing)
-        || invoice.company.contacts.find((c) => c.is_primary)
-        || null;
-}
-
-// Every other billing contact with an email -- CC'd by default so a client
-// with several billing contacts gets the invoice to all of them. Mirrors
-// Invoice::billingCcEmails().
-function billingCcEmails(invoice, to) {
-    const emails = invoice.company.contacts
-        .filter((c) => c.is_billing && c.email && c.email !== to?.email)
-        .map((c) => c.email);
-    return [...new Set(emails)];
+// Everyone it goes to (the server's recipient_list -- HasRecipients):
+// those picked on the invoice, else the client's billing contacts. The
+// first is who the email greets.
+function recipientsOf(invoice) {
+    return invoice.recipient_list ?? [];
 }
 
 function fillTemplate(template, invoice, studio, contact) {
@@ -60,7 +50,9 @@ function defaultScheduleParts() {
 // `justCreated`: opened straight from a new-invoice form's Send invoice,
 // so it says the invoice is already saved (Cancel leaves it a draft).
 export default function SendInvoiceModal({ invoice, studio, invoicingDefaults, onClose, onSent, justCreated = false }) {
-    const contact = resolveBillingContact(invoice);
+    const recipients = recipientsOf(invoice);
+    const contact = recipients[0] ?? null;
+    const toEmails = recipients.map((r) => r.email).filter(Boolean);
     const alreadySent = Boolean(invoice.sent_at);
     const blockingIssues = invoice.send_blocking_issues || [];
     const emailBlocked = blockingIssues.length > 0 || invoice.contact_email_missing;
@@ -81,9 +73,9 @@ export default function SendInvoiceModal({ invoice, studio, invoicingDefaults, o
     const [scheduleDate, setScheduleDate] = useState(initialSchedule.date);
     const [scheduleTime, setScheduleTime] = useState(initialSchedule.time);
 
-    const defaultCc = useMemo(() => billingCcEmails(invoice, contact), [invoice, contact]);
-    const [ccOpen, setCcOpen] = useState(defaultCc.length > 0);
-    const [ccInput, setCcInput] = useState(defaultCc.join(', '));
+    // Everyone picked is a recipient; CC is for anyone else.
+    const [ccOpen, setCcOpen] = useState(false);
+    const [ccInput, setCcInput] = useState('');
     const [subject, setSubject] = useState(() => fillTemplate(invoicingDefaults.emailSubjectTemplate, invoice, studio, contact));
     const [message, setMessage] = useState(() => fillTemplate(invoicingDefaults.emailTemplate, invoice, studio, contact));
     const [sendCopyToSelf, setSendCopyToSelf] = useState(false);
@@ -204,7 +196,7 @@ export default function SendInvoiceModal({ invoice, studio, invoicingDefaults, o
                 ? (markAsSent ? 'Invoice marked as sent. Link ready to share.' : 'Link ready to share.')
                 : sendTiming === 'later'
                     ? `Invoice scheduled for ${formatDateTimeEastern(scheduledForIso)}.`
-                    : `Invoice sent to ${contact?.email}.`;
+                    : `Invoice sent to ${toEmails.join(', ')}.`;
 
             onSent(updated, successMessage);
         } catch (err) {
@@ -329,8 +321,9 @@ export default function SendInvoiceModal({ invoice, studio, invoicingDefaults, o
                             <div>
                                 <label className="label">To</label>
                                 <input
-                                    value={contact?.email || 'No contact email -- update the contact on the invoice'}
+                                    value={toEmails.length ? recipients.filter((r) => r.email).map((r) => `${r.name} <${r.email}>`).join(', ') : 'No contact email -- pick who it goes to on the invoice'}
                                     readOnly
+                                    title={toEmails.join(', ')}
                                     className="input"
                                 />
                             </div>

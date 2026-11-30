@@ -1,3 +1,4 @@
+import ContactPicker from './ContactPicker';
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import AutoResizeTextarea from './AutoResizeTextarea';
@@ -24,13 +25,18 @@ const NEW_PROJECT = '__new__';
 // A new proposal whose client is already set (started from a project or
 // a client) addresses that client's primary contact, as picking the client
 // from the list does.
+// A client's primary contact (with an email) -- who a new proposal starts
+// out going to.
+function primaryContactIds(company) {
+    return (company?.contacts || []).filter((c) => c.is_primary && c.email).map((c) => c.id).slice(0, 1);
+}
+
 function emptyForm(proposal, presetCompanyId, presetProjectId, companies = [], defaultDisclaimer = '') {
     if (!proposal) {
         const presetCompany = presetCompanyId ? companies.find((c) => String(c.id) === String(presetCompanyId)) : null;
-        const primaryContact = presetCompany?.contacts?.find((c) => c.is_primary);
         return {
             company_id: presetCompanyId ? String(presetCompanyId) : '',
-            contact_id: primaryContact ? String(primaryContact.id) : '',
+            contact_ids: primaryContactIds(presetCompany),
             project_id: presetProjectId ? String(presetProjectId) : '',
             new_project_name: '',
             title: '',
@@ -44,7 +50,7 @@ function emptyForm(proposal, presetCompanyId, presetProjectId, companies = [], d
     }
     return {
         company_id: String(proposal.company_id),
-        contact_id: proposal.contact_id ? String(proposal.contact_id) : '',
+        contact_ids: proposal.contact_ids ?? (proposal.contact_id ? [proposal.contact_id] : []),
         project_id: proposal.project_id ? String(proposal.project_id) : '',
         new_project_name: '',
         title: proposal.title,
@@ -190,12 +196,11 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
         : projectsForCompany.find((p) => String(p.id) === String(presetProjectId))?.name;
 
     function handleCompanyChange(value) {
-        const company = companies.find((c) => String(c.id) === String(value));
-        const primaryContact = company?.contacts?.find((c) => c.is_primary);
+        // The client's primary contact starts ticked; untick or add others.
         setForm({
             ...form,
             company_id: value,
-            contact_id: primaryContact ? String(primaryContact.id) : '',
+            contact_ids: primaryContactIds(companies.find((c) => String(c.id) === String(value))),
             project_id: '',
             new_project_name: '',
         });
@@ -289,7 +294,7 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                 team_user_ids: form.team_user_ids,
                 team_heading: form.team_heading.trim() || null,
                 show_about: form.show_about,
-                contact_id: form.contact_id || null,
+                contact_ids: form.contact_ids,
                 // The estimate is the services' total, worked out on save.
                 // Left out when locked, so the server keeps them as they are.
                 ...(servicesLocked ? {} : { items: validItems }),
@@ -416,23 +421,15 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                             </>
                         )}
                     </div>
-                    <div>
-                        <label className="label">Contact</label>
-                        <select
-                            value={form.contact_id}
+                    <div className="form-grid__full">
+                        <label className="label">Send to</label>
+                        <ContactPicker
+                            contacts={contactsForCompany}
+                            value={form.contact_ids}
                             disabled={!form.company_id}
-                            onChange={(e) => setForm({ ...form, contact_id: e.target.value })}
-                            className="input"
-                        >
-                            <option value="">
-                                {form.company_id ? 'Send to (no specific contact)' : 'Select a client first'}
-                            </option>
-                            {contactsForCompany.map((contact) => (
-                                <option key={contact.id} value={contact.id}>
-                                    {contact.name}{contact.email ? ` (${contact.email})` : ''}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(contact_ids) => setForm({ ...form, contact_ids })}
+                            defaultLabel="the client's primary contact"
+                        />
                     </div>
                 </div>
             </div>

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\UtcDateTime;
 use App\Support\AvatarProcessor;
 use App\Support\RichText;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,10 +15,12 @@ use Illuminate\Support\Str;
 
 class Proposal extends Model
 {
+    use Concerns\HasRecipients;
+
     // Where its contract is stored stays on the server (see contractPath()).
     protected $hidden = ['contract_path'];
 
-    protected $fillable = ['company_id', 'project_id', 'contact_id', 'title', 'body', 'disclaimer', 'team_user_ids', 'team_heading', 'show_about', 'estimate_amount', 'status', 'sent_at', 'accepted_at'];
+    protected $fillable = ['company_id', 'project_id', 'contact_id', 'contact_ids', 'title', 'body', 'disclaimer', 'team_user_ids', 'team_heading', 'show_about', 'estimate_amount', 'status', 'sent_at', 'accepted_at'];
 
     protected $casts = [
         'sent_at' => 'datetime',
@@ -27,6 +30,7 @@ class Proposal extends Model
         'last_viewed_at' => UtcDateTime::class,
         'team_user_ids' => 'array',
         'show_about' => 'boolean',
+        'contact_ids' => 'array',
     ];
 
     // The heading over the team section when none is set.
@@ -60,16 +64,20 @@ class Proposal extends Model
         return $this->belongsTo(Contact::class);
     }
 
-    // Who a sent proposal goes to: its own contact when one was picked,
-    // otherwise the client's primary contact, otherwise any contact with an
-    // email -- the same precedence invoices use for their billing contact.
-    public function recipientContact(): ?Contact
+    // Who it goes to when no one was picked (HasRecipients): the client's
+    // primary contact, else any contact with an email.
+    protected function defaultRecipients(): EloquentCollection
     {
         $contacts = $this->company->contacts;
+        $one = $contacts->firstWhere('is_primary', true) ?? $contacts->first(fn (Contact $contact) => filled($contact->email));
 
-        return $this->contact
-            ?? $contacts->firstWhere('is_primary', true)
-            ?? $contacts->first(fn (Contact $contact) => filled($contact->email));
+        return new EloquentCollection(array_filter([$one]));
+    }
+
+    // The first person it goes to -- whose name the email greets.
+    public function recipientContact(): ?Contact
+    {
+        return $this->recipients()->first();
     }
 
     // The people in the proposal's team section, in the order chosen.

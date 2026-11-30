@@ -6,6 +6,7 @@ use App\Casts\UtcDateTime;
 use App\Enums\PaymentTerms;
 use App\Services\PushAlerts;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,7 +18,9 @@ use Illuminate\Support\Str;
 
 class Invoice extends Model
 {
-    protected $fillable = ['company_id', 'project_id', 'category_id', 'contact_id', 'status', 'surcharge', 'tax_name', 'tax_rate', 'issued_on', 'due_on', 'payment_terms', 'stripe_checkout_session_id', 'sent_at', 'reminders_enabled', 'collecting_in_bonsai',
+    use Concerns\HasRecipients;
+
+    protected $fillable = ['company_id', 'project_id', 'category_id', 'contact_id', 'contact_ids', 'status', 'surcharge', 'tax_name', 'tax_rate', 'issued_on', 'due_on', 'payment_terms', 'stripe_checkout_session_id', 'sent_at', 'reminders_enabled', 'collecting_in_bonsai',
         'repeat', 'next_repeat_on', 'repeat_subject', 'repeat_message', 'repeat_cc', 'repeated_from_id'];
 
     public const REPEATS = ['monthly', 'yearly'];
@@ -38,6 +41,7 @@ class Invoice extends Model
         'reminders_enabled' => 'boolean',
         'collecting_in_bonsai' => 'boolean',
         'next_repeat_on' => 'date',
+        'contact_ids' => 'array',
         'repeat_cc' => 'array',
     ];
 
@@ -99,7 +103,7 @@ class Invoice extends Model
             'repeatedFrom:id,invoice_number,repeat,next_repeat_on',
         ]);
 
-        return $this->append(['send_blocking_issues', 'contact_email_missing', 'needs_issue_date_update', 'remaining_balance', 'refundable_amount', 'effective_reminders_enabled', 'public_url']);
+        return $this->append(['send_blocking_issues', 'contact_email_missing', 'needs_issue_date_update', 'remaining_balance', 'refundable_amount', 'effective_reminders_enabled', 'public_url', 'recipient_list']);
     }
 
     // The props the detail view takes alongside the invoice itself.
@@ -228,7 +232,7 @@ class Invoice extends Model
         $copy = $this->company->invoices()->create([
             'project_id' => $this->project_id,
             'category_id' => $this->category_id,
-            'contact_id' => $this->contact_id,
+            'contact_ids' => $this->contact_ids,
             'status' => 'draft',
             'surcharge' => $this->surcharge,
             'tax_name' => $this->tax_name,
@@ -338,32 +342,19 @@ class Invoice extends Model
         return round($this->total() - (float) $this->payments->sum('amount'), 2);
     }
 
-    // The recipient a send/reminder actually goes to: the invoice's own
-    // contact when one was picked, otherwise the company's billing contact,
-    // otherwise its primary contact -- the same precedence the rest of the
-    // app uses when defaulting a company-level contact.
-    public function billingContact(): ?Contact
+    // Who it goes to when no one was picked (HasRecipients): every billing
+    // contact the client has, else its primary contact.
+    protected function defaultRecipients(): EloquentCollection
     {
-        return $this->contact
-            ?? $this->company->contacts->firstWhere('is_billing', true)
-            ?? $this->company->contacts->firstWhere('is_primary', true);
+        $billing = $this->company->contacts->where('is_billing', true)->values();
+
+        return $billing->isNotEmpty() ? $billing : $this->company->contacts->where('is_primary', true)->take(1)->values();
     }
 
-    // Everyone else who should get a copy: the company's other billing
-    // contacts with an email address, minus whoever billingContact() is
-    // sending to. The Send modal pre-fills its CC field with these, and
-    // reminders fall back to them when there's no earlier send to copy.
-    public function billingCcEmails(): array
+    // The first person it goes to -- whose name the email greets.
+    public function billingContact(): ?Contact
     {
-        $to = $this->billingContact()?->email;
-
-        return $this->company->contacts
-            ->where('is_billing', true)
-            ->pluck('email')
-            ->filter(fn ($email) => $email && $email !== $to)
-            ->unique()
-            ->values()
-            ->all();
+        return $this->recipients()->first();
     }
 
     // Invalidates the old /i/{token} link immediately by swapping in a new
@@ -410,13 +401,11 @@ class Invoice extends Model
         return $this->sendBlockingIssues();
     }
 
-    // Blocks the Email tab specifically (a contact exists but has no email
-    // address) -- the Send via URL tab is still usable in that case.
+    // Blocks the Email tab specifically (it goes to someone, but no one with
+    // an email address) -- the Send via URL tab is still usable then.
     protected function getContactEmailMissingAttribute(): bool
     {
-        $contact = $this->billingContact();
-
-        return (bool) $contact && ! $contact->email;
+        return $this->recipients()->isNotEmpty() && $this->recipientEmails() === [];
     }
 
     // Whether the modal should prompt to bump the issue date to today --

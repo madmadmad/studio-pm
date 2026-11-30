@@ -33,7 +33,7 @@ class CreateProposalDraftTool extends StudioTool
         $company = Company::findOrFail($input['company_id']);
 
         // The client's text as the editor's rich text, then the editor's own rules.
-        $args = collect($request->all())->only(['title', 'contact_id', 'project_id', 'new_project_name'])->all();
+        $args = collect($request->all())->only(['title', 'contact_id', 'contact_ids', 'project_id', 'new_project_name'])->all();
         $args['body'] = $this->richText($input['body']);
         $args['items'] = collect($input['items'] ?? [])->map(fn ($item) => is_array($item) ? [
             ...collect($item)->only(['description', 'quantity', 'rate', 'service_id'])->all(),
@@ -72,7 +72,8 @@ class CreateProposalDraftTool extends StudioTool
             'body' => $schema->string()->description('The proposal itself, in Markdown: scope, approach, timeline.')->required(),
             'project_id' => $schema->integer()->description('One of this client\'s projects to put it on (from list_projects). Give this or new_project_name.'),
             'new_project_name' => $schema->string()->description('Make a new project for it, with this name, instead of using project_id.'),
-            'contact_id' => $schema->integer()->description('Who at the client it\'s addressed to (from list_contacts). Defaults to their primary contact when sent.'),
+            'contact_ids' => $schema->array()->items($schema->integer())->description('Who at the client it goes to, any number (IDs from list_contacts); the first is who it greets. Leave out for their primary contact.'),
+            'contact_id' => $schema->integer()->description('One contact it\'s addressed to (or use contact_ids for several).'),
             'items' => $schema->array()->items($schema->object([
                 'description' => $schema->string()->description('The line item, e.g. "Design".')->required(),
                 'details' => $schema->string()->description('More about it, in Markdown.'),

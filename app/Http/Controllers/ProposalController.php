@@ -51,6 +51,8 @@ class ProposalController extends Controller
             'body' => ['required', 'string'],
             'disclaimer' => ['nullable', 'string'],
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $proposal->company_id)],
+            'contact_ids' => ['nullable', 'array'],
+            'contact_ids.*' => ['integer', Rule::exists('contacts', 'id')->where('company_id', $proposal->company_id)],
             ...$this->itemRules(),
             ...$this->teamRules(),
         ]);
@@ -64,7 +66,7 @@ class ProposalController extends Controller
 
         DB::transaction(function () use ($data, $proposal, $servicesLocked) {
             $proposal->update([
-                'contact_id' => $data['contact_id'] ?? null,
+                'contact_ids' => array_key_exists('contact_ids', $data) ? $data['contact_ids'] : (isset($data['contact_id']) ? [$data['contact_id']] : null),
                 'title' => $data['title'],
                 'body' => $data['body'],
                 ...(array_key_exists('disclaimer', $data) ? ['disclaimer' => $data['disclaimer']] : []),
@@ -97,8 +99,11 @@ class ProposalController extends Controller
         $recipient = $proposal->recipientContact();
 
         return [
-            'to' => $recipient?->email,
+            // The first address it goes to (null when no one has one: link only).
+            'to' => $proposal->recipientEmails()[0] ?? null,
             'to_name' => $recipient?->name,
+            // Everyone it goes to (the first is who it greets).
+            'recipients' => $proposal->recipient_list,
             'subject' => $this->fillTemplate(config('proposals.email_subject_template'), $proposal, $recipient),
             'message' => $this->fillTemplate(StudioProfile::current()->proposal_email_message ?: config('proposals.email_template'), $proposal, $recipient),
             'public_url' => url('/p/'.$proposal->accept_token),
@@ -147,8 +152,8 @@ class ProposalController extends Controller
 
         if ($data['method'] === 'email') {
             $proposal->loadMissing('company.contacts', 'contact');
-            $recipient = $proposal->recipientContact();
-            abort_unless(filled($recipient?->email), 422, "This proposal's client has no contact with an email address. Add one, or send it via its link.");
+            $to = $proposal->recipientEmails();
+            abort_unless($to !== [], 422, "No one this proposal goes to has an email address. Add one, or send it via its link.");
 
             $cc = collect($data['cc'] ?? [])->filter()->values()->all();
             if ($data['send_copy_to_self'] ?? false) {
@@ -156,7 +161,7 @@ class ProposalController extends Controller
             }
 
             // Queued (ProposalEmail is ShouldQueue), like invoice emails.
-            Mail::to($recipient->email)->send(new ProposalEmail($proposal, $data['subject'], $data['message'], array_values(array_unique($cc))));
+            Mail::to($to)->send(new ProposalEmail($proposal, $data['subject'], $data['message'], array_values(array_unique($cc))));
             $this->markSent($proposal, $request->user());
         } elseif ($data['mark_as_sent'] ?? false) {
             $this->markSent($proposal, $request->user());

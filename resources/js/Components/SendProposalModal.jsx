@@ -14,7 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // subject and message filled in from the server (/send-context).
 // `onSent(updated)` runs once it's gone (or been marked sent).
 export default function SendProposalModal({ proposal, onClose, onSent }) {
-    const [context, setContext] = useState(null); // { to, to_name, subject, message, public_url }
+    const [context, setContext] = useState(null); // { to, to_name, recipients, subject, message, public_url }
     const [mode, setMode] = useState('now'); // 'now' (email) | 'link'
     const [ccOpen, setCcOpen] = useState(false);
     const [ccInput, setCcInput] = useState('');
@@ -167,7 +167,11 @@ export default function SendProposalModal({ proposal, onClose, onSent }) {
                                 <div role="tabpanel" className="send-dialog__panel">
                                     <div>
                                         <label className="label">To</label>
-                                        <input value={context.to_name ? `${context.to_name} <${context.to}>` : context.to} readOnly className="input" />
+                                        <input
+                                            value={(context.recipients ?? []).filter((r) => r.email).map((r) => `${r.name} <${r.email}>`).join(', ') || context.to}
+                                            readOnly
+                                            className="input"
+                                        />
                                     </div>
 
                                     {!ccOpen ? (

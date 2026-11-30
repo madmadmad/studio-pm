@@ -23,6 +23,9 @@ class CreateProposalDraft
             'body' => ['required', 'string'], // rich text HTML
             'disclaimer' => ['nullable', 'string'],
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $company->id)],
+            // Who it goes to, in order (any number of the client's contacts).
+            'contact_ids' => ['nullable', 'array'],
+            'contact_ids.*' => ['integer', Rule::exists('contacts', 'id')->where('company_id', $company->id)],
             'project_id' => ['required_without:new_project_name', 'nullable', Rule::exists('projects', 'id')->where('company_id', $company->id)],
             'new_project_name' => ['required_without:project_id', 'nullable', 'string', 'max:255'],
             ...self::itemRules(),
@@ -89,7 +92,7 @@ class CreateProposalDraft
 
             $proposal = $company->proposals()->create([
                 'project_id' => $projectId,
-                'contact_id' => $data['contact_id'] ?? null,
+                'contact_ids' => $data['contact_ids'] ?? (isset($data['contact_id']) ? [$data['contact_id']] : null),
                 'title' => $data['title'],
                 'body' => $data['body'],
                 // A new proposal starts from the default unless one's sent.

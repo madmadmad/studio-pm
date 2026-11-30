@@ -43,6 +43,9 @@ class InvoiceController extends Controller
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $company->id)],
             'category_id' => ['nullable', 'exists:invoice_categories,id'],
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $company->id)],
+            // Who it goes to, in order (any number of the client's contacts).
+            'contact_ids' => ['nullable', 'array'],
+            'contact_ids.*' => ['integer', Rule::exists('contacts', 'id')->where('company_id', $company->id)],
             'items' => ['required', 'array', 'min:1'],
             'items.*.description' => ['required', 'string'],
             'items.*.details' => ['nullable', 'string'],
@@ -59,7 +62,7 @@ class InvoiceController extends Controller
             $invoice = $company->invoices()->create([
                 'project_id' => $data['project_id'] ?? null,
                 'category_id' => $data['category_id'] ?? null,
-                'contact_id' => $data['contact_id'] ?? null,
+                'contact_ids' => $data['contact_ids'] ?? (isset($data['contact_id']) ? [$data['contact_id']] : null),
                 'status' => 'draft',
                 // Paying online by card is always offered.
                 'surcharge' => true,
@@ -109,6 +112,8 @@ class InvoiceController extends Controller
 
         $data = $this->validateInvoice($request, [
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $invoice->company_id)],
+            'contact_ids' => ['nullable', 'array'],
+            'contact_ids.*' => ['integer', Rule::exists('contacts', 'id')->where('company_id', $invoice->company_id)],
             'category_id' => ['nullable', 'exists:invoice_categories,id'],
             'items' => ['required', 'array', 'min:1'],
             // An existing line keeps its id; a new line has none.
@@ -124,7 +129,7 @@ class InvoiceController extends Controller
 
         DB::transaction(function () use ($data, $invoice, $issuedOn, $dueOn, $terms) {
             $invoice->update([
-                'contact_id' => $data['contact_id'] ?? null,
+                'contact_ids' => array_key_exists('contact_ids', $data) ? $data['contact_ids'] : (isset($data['contact_id']) ? [$data['contact_id']] : null),
                 // Left out, an edit keeps the category it had.
                 ...(array_key_exists('category_id', $data) ? ['category_id' => $data['category_id']] : []),
                 'surcharge' => true,
@@ -350,7 +355,7 @@ class InvoiceController extends Controller
             'status' => $scheduledFor ? InvoiceSend::STATUS_SCHEDULED : InvoiceSend::STATUS_QUEUED,
             'scheduled_for' => $scheduledFor,
             'sent_by_user_id' => $request->user()->id,
-            'recipients' => [$invoice->billingContact()->email],
+            'recipients' => $invoice->recipientEmails(),
             'cc' => $cc,
             'subject' => $data['subject'],
             'message' => $data['message'],
@@ -366,7 +371,7 @@ class InvoiceController extends Controller
     private function freshWithSendAppends(Invoice $invoice): Invoice
     {
         return $invoice->fresh(['items', 'invoiceSends', 'company.contacts', 'contact', 'payments'])
-            ->append(['send_blocking_issues', 'contact_email_missing', 'needs_issue_date_update', 'remaining_balance', 'effective_reminders_enabled', 'public_url']);
+            ->append(['send_blocking_issues', 'contact_email_missing', 'needs_issue_date_update', 'remaining_balance', 'effective_reminders_enabled', 'public_url', 'recipient_list']);
     }
 
     // Renders the exact HTML a client would receive for the modal's "Show

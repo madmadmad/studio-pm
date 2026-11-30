@@ -73,7 +73,8 @@ class SendInvoiceReminders extends Command
                 'status' => InvoiceSend::STATUS_QUEUED,
                 'subject' => $this->subjectFor($invoice, $offsetDays),
                 'message' => $this->messageFor($invoice, $offsetDays),
-                'cc' => $lastSend?->cc ?? $invoice->billingCcEmails(),
+                // Everyone it goes to is a recipient now; the last send's CCs carry on.
+                'cc' => $lastSend?->cc ?? [],
             ]);
         } catch (QueryException) {
             // Unique index on (invoice_id, reminder_rule) -- this rule
