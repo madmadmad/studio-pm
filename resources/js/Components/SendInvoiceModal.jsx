@@ -30,14 +30,16 @@ function fillTemplate(template, invoice, studio, contact) {
         .replaceAll(':contact_first_name', firstName);
 }
 
-// A scheduled send defaults to 9:00 AM Eastern: today if that's still
-// ahead, otherwise tomorrow.
+// A scheduled send defaults to 9:00 AM Eastern on the invoice's issue date
+// when that's still ahead; otherwise today if 9:00 is still ahead, or else
+// tomorrow.
 const DEFAULT_SCHEDULE_TIME = '09:00';
 
-function defaultScheduleParts() {
+function defaultScheduleParts(issuedOn) {
     const now = utcToEasternParts(new Date().toISOString());
-    const date = now.time < DEFAULT_SCHEDULE_TIME ? now.date : addDays(now.date, 1);
-    return { date, time: DEFAULT_SCHEDULE_TIME };
+    const soonest = now.time < DEFAULT_SCHEDULE_TIME ? now.date : addDays(now.date, 1);
+    const issued = issuedOn ? issuedOn.slice(0, 10) : '';
+    return { date: issued > soonest ? issued : soonest, time: DEFAULT_SCHEDULE_TIME };
 }
 
 // Send Invoice modal. Three ways to send, picked from a grid -- Schedule
@@ -69,7 +71,7 @@ export default function SendInvoiceModal({ invoice, studio, invoicingDefaults, o
     // Send it again every month or year (hosting), by email. A resend of a
     // repeating invoice starts from how it repeats now.
     const [repeat, setRepeat] = useState(invoice.repeat ?? '');
-    const initialSchedule = useMemo(defaultScheduleParts, []);
+    const initialSchedule = useMemo(() => defaultScheduleParts(invoice.issued_on), []);
     const [scheduleDate, setScheduleDate] = useState(initialSchedule.date);
     const [scheduleTime, setScheduleTime] = useState(initialSchedule.time);
 
