@@ -70,14 +70,17 @@
         color: var(--color-primary-icon);
     }
 
-    // A favorites star: grey until hovered, filled red once starred.
+    // A favorites star: grey until hovered, filled in the brand color
+    // itself once starred -- the color picked, not the darker or lighter
+    // icon shade other marks use for contrast (a filled star reads at any
+    // contrast, and it should look like the chosen color).
     &--star:hover {
         color: var(--color-text);
     }
 
     &--starred,
     &--starred:hover {
-        color: var(--color-primary-icon);
+        color: var(--color-primary);
     }
 
     // Destructive (Delete): neutral until hovered, so a row of actions
