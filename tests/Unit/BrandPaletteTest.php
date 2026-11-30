@@ -11,7 +11,7 @@ class BrandPaletteTest extends TestCase
     public static function colors(): array
     {
         return array_map(fn ($c) => [$c], [
-            'studio green' => '#8EC27E', 'red' => '#CF0034', 'yellow' => '#FFD400', 'blue' => '#0057FF', 'green' => '#00A36C',
+            'studio default' => '#FF3B4B', 'old studio green' => '#8EC27E', 'red' => '#CF0034', 'yellow' => '#FFD400', 'blue' => '#0057FF', 'green' => '#00A36C',
             'near black' => '#111111', 'white' => '#FFFFFF', 'mid grey' => '#7A7A7A', 'navy' => '#14213D',
             'pastel pink' => '#F7C6D9', 'orange' => '#FF6B00',
         ]);
