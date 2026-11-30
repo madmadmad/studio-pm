@@ -83,7 +83,7 @@ class BrandPaletteTest extends TestCase
         }
 
         // Danger is its own red's set, fixed (it has no icon or quiet variants).
-        foreach (BrandPalette::for('#CF0034') as $name => $hex) {
+        foreach (BrandPalette::for('#FF3B4B') as $name => $hex) {
             if (! str_contains($name, 'icon') && ! str_contains($name, 'quiet')) {
                 $this->assertSame($hex, $value(str_replace('--brand', '--danger', $name)), str_replace('--brand', '--danger', $name).' in _tokens.scss');
             }

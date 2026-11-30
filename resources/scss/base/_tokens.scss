@@ -34,12 +34,13 @@
 
     // Danger -- its own red, the same whatever the brand color, so delete
     // and overdue never turn the brand color. BrandPalette's set for
-    // #CF0034, fixed.
-    --danger: #CF0034;
-    --danger-hover: #B0002C;
+    // #FF3B4B (the studio default's red), fixed: it stays put when someone
+    // picks their own color.
+    --danger: #FF3B4B;
+    --danger-hover: #FF1C2F;
     --danger-on: #FFFFFF;
-    --danger-text-dark: #FF4D7A;
-    --danger-text-light: #CF0034;
+    --danger-text-dark: #FF6673;
+    --danger-text-light: #DC0012;
 
     // -----------------------------------------------------------------
     // Color -- by role, never by hue, so any of these can be re-pointed
