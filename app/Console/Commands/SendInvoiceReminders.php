@@ -97,12 +97,11 @@ class SendInvoiceReminders extends Command
     private function messageFor(Invoice $invoice, int $offsetDays): string
     {
         $balance = number_format($invoice->remainingBalance(), 2);
-        $firm = $invoice->company->name;
 
         $opening = match (true) {
-            $offsetDays < 0 => "This is a friendly reminder that invoice #{$invoice->invoice_number} from {$firm} is due on {$invoice->formattedDueOn()}.",
-            $offsetDays === 0 => "This is a friendly reminder that invoice #{$invoice->invoice_number} from {$firm} is due today.",
-            default => "Invoice #{$invoice->invoice_number} from {$firm} was due on {$invoice->formattedDueOn()} and is now {$offsetDays} days overdue.",
+            $offsetDays < 0 => "This is a friendly reminder that invoice #{$invoice->invoice_number} is due on {$invoice->formattedDueOn()}.",
+            $offsetDays === 0 => "This is a friendly reminder that invoice #{$invoice->invoice_number} is due today.",
+            default => "Invoice #{$invoice->invoice_number} was due on {$invoice->formattedDueOn()} and is now {$offsetDays} days overdue.",
         };
 
         return "{$opening} The remaining balance is \${$balance}. If you have any questions or would like to discuss, feel free to reach out.";

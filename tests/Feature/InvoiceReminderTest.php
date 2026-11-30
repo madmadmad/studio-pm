@@ -47,6 +47,19 @@ class InvoiceReminderTest extends TestCase
         Mail::assertQueued(InvoiceEmail::class);
     }
 
+    public function test_the_reminder_wording_does_not_name_the_client(): void
+    {
+        Mail::fake();
+        $invoice = $this->makeSentInvoice();
+        $this->travelToDueOffset(7);
+
+        $this->artisan('invoices:send-reminders');
+
+        $send = $invoice->invoiceSends()->where('reminder_rule', 'due_plus_7')->sole();
+        $this->assertStringStartsWith("Invoice #{$invoice->invoice_number} was due on", $send->message);
+        $this->assertStringNotContainsString('Alder & Finch', $send->message);
+    }
+
     public function test_a_reminder_fires_on_the_due_date(): void
     {
         Mail::fake();
