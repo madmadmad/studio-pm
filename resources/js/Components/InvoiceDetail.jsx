@@ -8,7 +8,7 @@ import InvoiceLineItems from './InvoiceLineItems';
 import InvoiceDateFields from './InvoiceDateFields';
 import SendInvoiceModal from './SendInvoiceModal';
 import { TaxRow, TaxToggle, useSalesTax } from './InvoiceTax';
-import { InvoiceCategorySelect } from './InvoiceCategory';
+import { InvoiceCategorySelect, useRecoversCosts } from './InvoiceCategory';
 import { formatCurrency, formatDate, invoiceSubtotal, invoiceTotal, todayInAppTimezone, formatShortDate } from '../lib/format';
 import { formatDateTimeEastern, utcToEasternParts, easternWallTimeToUtcIso } from '../lib/datetime';
 import { reminderRows } from '../lib/reminders';
@@ -130,6 +130,12 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
     const formSubtotal = invoiceSubtotal(form.items);
     const formTotal = invoiceTotal(form.items, form.surcharge, form.tax_rate);
     const salesTax = useSalesTax(invoice);
+    // Costs billed on at cost (Shared Costs) carry no sales tax: picking
+    // that category turns it off.
+    const recoversCosts = useRecoversCosts(form.category_id);
+    useEffect(() => {
+        if (recoversCosts) setForm((current) => (current.tax_rate == null ? current : { ...current, tax_rate: null, tax_name: null }));
+    }, [recoversCosts]);
 
     function handleSent(updatedInvoice, message) {
         setInvoice(updatedInvoice);
@@ -410,7 +416,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                         {error && <div className="form-message form-message--error form-message--spaced">{error}</div>}
                         {/* The tax toggle on the left, the form's buttons on the right. */}
                         <div className="invoice-form__footer">
-                            <TaxToggle form={form} salesTax={salesTax} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
+                            <TaxToggle form={form} salesTax={salesTax} recoversCosts={recoversCosts} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
                             <div className="form-actions">
                                 <Button variant="secondary" onClick={cancelEditing}>Cancel</Button>
                                 {invoice.status === 'draft' ? (

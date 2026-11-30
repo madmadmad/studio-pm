@@ -68,6 +68,10 @@ class CreateInvoiceDraftTool extends StudioTool
             throw ValidationException::withMessages(['due_on' => 'The due date must be on or after the issue date.']);
         }
         $tax = null;
+        // Costs billed on at cost (Shared Costs) carry no sales tax (CPA, Nov 30 2026).
+        if (($data['tax'] ?? false) && InvoiceCategory::recoversCosts($categories->search($data['category'] ?? null) ?: null)) {
+            throw ValidationException::withMessages(['tax' => "{$data['category']} invoices bill costs on at cost and don't carry sales tax."]);
+        }
         if ($data['tax'] ?? false) {
             $tax = StudioProfile::current()->salesTax();
             if (! $tax) {

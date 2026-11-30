@@ -17,6 +17,13 @@ export function useInvoiceCategories() {
     return usePage().props.invoiceCategories || [];
 }
 
+// Whether the category (an id, as a string or number) bills costs on at
+// cost, as Shared Costs does: those invoices carry no sales tax.
+export function useRecoversCosts(categoryId) {
+    const categories = useInvoiceCategories();
+    return Boolean(categoryId) && Boolean(categories.find((c) => String(c.id) === String(categoryId))?.recovers_costs);
+}
+
 // A form's Category picker. `value` is the category id as a string, ''
 // for project work.
 export function InvoiceCategorySelect({ value, onChange, className = 'input' }) {

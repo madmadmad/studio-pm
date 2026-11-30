@@ -8,6 +8,7 @@ use App\Mail\InvoiceEmail;
 use App\Models\Company;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\InvoiceCategory;
 use App\Models\InvoiceItem;
 use App\Models\InvoiceSend;
 use App\Models\StudioProfile;
@@ -175,9 +176,18 @@ class InvoiceController extends Controller
     // The invoice's sales tax from the form's `tax` switch: on keeps the
     // rate it already has (so an edit never re-rates a sent invoice), or
     // takes the current one from Settings; off clears it. Left out, an edit
-    // leaves the tax as it is.
+    // leaves the tax as it is. Costs billed on at cost (Shared Costs) carry
+    // none (CPA, Nov 30 2026): refused there, from the form or a category
+    // change on a taxed invoice. (Not a model rule: the Bonsai import still
+    // brings in the 2025 Films invoices Bonsai taxed.)
     private function taxFields(array $data, ?Invoice $invoice = null): array
     {
+        $categoryId = array_key_exists('category_id', $data) ? $data['category_id'] : $invoice?->category_id;
+        $taxed = array_key_exists('tax', $data) ? (bool) $data['tax'] : (bool) $invoice?->hasTax();
+        if ($taxed && InvoiceCategory::recoversCosts($categoryId)) {
+            throw ValidationException::withMessages(['tax' => 'Costs billed on at cost don\'t carry sales tax. Turn off Charge Tax.']);
+        }
+
         if (! array_key_exists('tax', $data)) {
             return [];
         }

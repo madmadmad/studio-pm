@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceCategory;
 use App\Models\Project;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Services\BonsaiImport\BonsaiImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -54,6 +55,29 @@ class SharedCostsTest extends TestCase
         $this->assertSame(0, Account::forKey('service_revenue')->netDebitCents());
         $this->assertSame(0, Transaction::where('type', 'income')->count());
         $this->assertSame('paid', $invoice->fresh()->status);
+    }
+
+    public function test_shared_costs_carry_no_sales_tax(): void
+    {
+        config(['invoicing.sales_tax' => ['name' => 'Ohio sales tax', 'rate' => 7.75]]);
+        $films = Company::create(['name' => 'Madhouse Films']);
+        $manager = User::factory()->create();
+        $shared = $this->sharedCosts()->id;
+        $items = [['description' => 'Harvest', 'amount' => 16, 'taxable' => true]];
+
+        $this->actingAs($manager)->postJson("/api/companies/{$films->id}/invoices", ['category_id' => $shared, 'tax' => true, 'items' => $items])
+            ->assertUnprocessable()->assertJsonValidationErrors('tax');
+        $this->actingAs($manager)->postJson("/api/companies/{$films->id}/invoices", ['category_id' => $shared, 'tax' => false, 'items' => $items])
+            ->assertCreated();
+
+        // A taxed invoice can't be moved into Shared Costs with its tax.
+        $taxed = $this->actingAs($manager)->postJson("/api/companies/{$films->id}/invoices", ['tax' => true, 'items' => $items])->assertCreated()->json('id');
+        $this->actingAs($manager)->putJson("/api/invoices/{$taxed}", ['category_id' => $shared, 'items' => $items])
+            ->assertUnprocessable()->assertJsonValidationErrors('tax');
+        $this->assertNull(Invoice::find($taxed)->category_id);
+
+        $this->actingAs($manager)->get('/invoices')->assertInertia(fn ($page) => $page
+            ->where('invoiceCategories', fn ($categories) => collect($categories)->firstWhere('id', $shared)['recovers_costs'] === true));
     }
 
     public function test_project_work_still_counts_as_income(): void

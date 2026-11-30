@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Account;
 use App\Models\Contact;
 use App\Models\InvoiceCategory;
 use App\Models\StudioProfile;
@@ -88,8 +89,10 @@ class HandleInertiaRequests extends Middleware
             // the Alerts page (invoices permission).
             'alertsUnread' => fn () => $request->user() instanceof User && $request->user()->hasPermission('invoices') ? $request->user()->unreadNotifications()->count() : null,
             // What an invoice can be categorised as, beyond project work
-            // (Settings). Staff only.
-            'invoiceCategories' => fn () => $request->user() instanceof Contact ? null : InvoiceCategory::orderBy('name')->get(['id', 'name']),
+            // (Settings), and whether each bills costs on at cost (no tax).
+            // Staff only.
+            'invoiceCategories' => fn () => $request->user() instanceof Contact ? null : InvoiceCategory::with('revenueAccount:id,type')->orderBy('name')->get(['id', 'name', 'revenue_account_id'])
+                ->map(fn (InvoiceCategory $c) => ['id' => $c->id, 'name' => $c->name, 'recovers_costs' => $c->revenueAccount?->type === Account::EXPENSE]),
             // The sales tax an invoice takes when it's switched on (Settings).
             // Staff only.
             'salesTax' => fn () => $request->user() instanceof Contact ? null : StudioProfile::current()->salesTax(),

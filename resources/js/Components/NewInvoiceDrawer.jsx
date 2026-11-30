@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from './Button';
 import SettingsSection from './SettingsSection';
 import InvoiceLineItems from './InvoiceLineItems';
 import Drawer from './Drawer';
 import InvoiceDateFields from './InvoiceDateFields';
 import { TaxRow, TaxToggle, useSalesTax } from './InvoiceTax';
-import { InvoiceCategorySelect } from './InvoiceCategory';
+import { InvoiceCategorySelect, useRecoversCosts } from './InvoiceCategory';
 import { useSendAfterCreate } from './SendInvoiceModal';
 import { api } from '../lib/api';
 import { formatCurrency, invoiceSubtotal, invoiceTotal } from '../lib/format';
@@ -136,6 +136,12 @@ export default function NewInvoiceDrawer({ company, projects, initialProjectId =
     const [form, setForm] = useState(() => ({ ...emptyInvoiceForm(defaultTerms), ...seedFromProject(project) }));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+
+    // Costs billed on at cost (Shared Costs) carry no sales tax.
+    const recoversCosts = useRecoversCosts(categoryId);
+    useEffect(() => {
+        if (recoversCosts) setForm((current) => (current.tax_rate == null ? current : { ...current, tax_rate: null, tax_name: null }));
+    }, [recoversCosts]);
 
     function changeProject(value) {
         setProjectId(value);
@@ -365,7 +371,7 @@ export default function NewInvoiceDrawer({ company, projects, initialProjectId =
                 {error && <div className="form-message form-message--error form-message--spaced">{error}</div>}
                 {/* The tax toggle on the left, the form's buttons on the right. */}
                 <div className="invoice-form__footer">
-                    <TaxToggle form={form} salesTax={salesTax} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
+                    <TaxToggle form={form} salesTax={salesTax} recoversCosts={recoversCosts} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
                     <div className="form-actions">
                         <Button type="submit" variant="secondary" disabled={saving}>Save as draft</Button>
                         <Button type="button" variant="confirm" disabled={saving} onClick={() => createInvoice(null, { send: true })}>Send invoice</Button>

@@ -514,9 +514,7 @@ class Invoice extends Model
     // (Looked up afresh: the category it always loads has only its name.)
     public function recoversCosts(): bool
     {
-        $accountId = $this->category_id ? InvoiceCategory::whereKey($this->category_id)->value('revenue_account_id') : null;
-
-        return $accountId !== null && Account::whereKey($accountId)->value('type') === Account::EXPENSE;
+        return InvoiceCategory::recoversCosts($this->category_id);
     }
 
     // Its payments cover the total (to the cent).

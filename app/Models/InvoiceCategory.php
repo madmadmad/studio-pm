@@ -20,6 +20,16 @@ class InvoiceCategory extends Model
         return $this->belongsTo(Account::class, 'revenue_account_id');
     }
 
+    // Whether it bills costs on at cost (it posts to an expense account, as
+    // Shared Costs does): a cost recovery, not income, and never taxed
+    // (CPA, Nov 30 2026).
+    public static function recoversCosts(?int $id): bool
+    {
+        $accountId = $id ? static::whereKey($id)->value('revenue_account_id') : null;
+
+        return $accountId !== null && Account::whereKey($accountId)->value('type') === Account::EXPENSE;
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class, 'category_id');

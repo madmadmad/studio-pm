@@ -17,8 +17,10 @@ export function useSalesTax(invoice = null) {
 // The form's on/off switch. Turning it on with no line marked taxable
 // marks them all, to untick the ones that aren't (most aren't taxed, so
 // starting from none would show $0 tax and look broken).
-export function TaxToggle({ form, onChange, salesTax }) {
-    if (!salesTax) return null;
+// Hidden for costs billed on at cost (Shared Costs), which carry no tax;
+// the form clears the tax when that category is picked.
+export function TaxToggle({ form, onChange, salesTax, recoversCosts = false }) {
+    if (!salesTax || (recoversCosts && form.tax_rate == null)) return null;
 
     function toggle(on) {
         if (!on) {
