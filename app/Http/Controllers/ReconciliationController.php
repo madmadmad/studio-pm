@@ -92,6 +92,15 @@ class ReconciliationController extends Controller
         return $this->reconciler->summary($reconciliation);
     }
 
+    // Looked at, and not on this statement (or that mark taken off).
+    public function check(Request $request, BankReconciliation $reconciliation, JournalLine $line)
+    {
+        $data = $request->validate(['checked' => ['required', 'boolean']]);
+        $this->reconciler->check($reconciliation, $line, $data['checked']);
+
+        return response()->noContent();
+    }
+
     public function addMissing(BankReconciliation $reconciliation, int $row)
     {
         $this->reconciler->addMissing($reconciliation, $row);

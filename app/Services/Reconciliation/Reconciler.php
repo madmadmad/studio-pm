@@ -268,6 +268,35 @@ class Reconciler
             throw new LedgerException('That entry isn’t on this statement’s account and dates.');
         }
         $line->update(['bank_reconciliation_id' => $cleared ? $r->id : null]);
+        // Ticked, it's on the statement after all.
+        if ($cleared) {
+            $this->markChecked($r, $line, false);
+        }
+    }
+
+    // An entry looked at and found not on this statement (a payment the
+    // bank hasn't deposited yet), marked so it isn't looked up again; or
+    // that mark taken off. Only for this statement: next month it's looked
+    // at afresh.
+    public function check(BankReconciliation $r, JournalLine $line, bool $checked): void
+    {
+        $this->assertOpen($r);
+        if (! $this->candidates($r)->contains('id', $line->id)) {
+            throw new LedgerException('That entry isn’t on this statement’s account and dates.');
+        }
+        if ($checked && $line->bank_reconciliation_id === $r->id) {
+            throw new LedgerException('That entry is ticked as on the statement. Untick it first.');
+        }
+        $this->markChecked($r, $line, $checked);
+    }
+
+    private function markChecked(BankReconciliation $r, JournalLine $line, bool $checked): void
+    {
+        $ids = collect($r->checked_line_ids ?? [])->reject(fn ($id) => $id === $line->id);
+        if ($checked) {
+            $ids->push($line->id);
+        }
+        $r->update(['checked_line_ids' => $ids->values()->all() ?: null]);
     }
 
     // [starting, cleared in, cleared out, cleared balance, ending, difference]

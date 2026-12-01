@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { DownloadSimple, FilePdf, WarningCircle } from '@phosphor-icons/react';
+import { DownloadSimple, Eye, FilePdf, WarningCircle } from '@phosphor-icons/react';
 import AppLayout from '../../Layouts/AppLayout';
 import Button from '../../Components/Button';
 import MetricCard from '../../Components/MetricCard';
@@ -42,11 +42,25 @@ export default function Reconciliation({ reconciliation: r, summary: initialSumm
 
     async function toggle(line) {
         const cleared = !line.cleared;
-        setLines((current) => current.map((l) => (l.id === line.id ? { ...l, cleared } : l)));
+        // Ticked, it's on the statement after all: no longer "not on it".
+        setLines((current) => current.map((l) => (l.id === line.id ? { ...l, cleared, checked: cleared ? false : l.checked } : l)));
         try {
             setSummary(await api.post(`/api/reconciliations/${r.id}/lines/${line.id}`, { cleared }));
         } catch (err) {
-            setLines((current) => current.map((l) => (l.id === line.id ? { ...l, cleared: !cleared } : l)));
+            setLines((current) => current.map((l) => (l.id === line.id ? { ...l, cleared: line.cleared, checked: line.checked } : l)));
+            setError(err.message || 'Couldn’t change that.');
+        }
+    }
+
+    // Looked at, and not on this statement: marked so it isn't looked up
+    // again (or the mark taken off).
+    async function check(line) {
+        const checked = !line.checked;
+        setLines((current) => current.map((l) => (l.id === line.id ? { ...l, checked } : l)));
+        try {
+            await api.post(`/api/reconciliations/${r.id}/lines/${line.id}/checked`, { checked });
+        } catch (err) {
+            setLines((current) => current.map((l) => (l.id === line.id ? { ...l, checked: !checked } : l)));
             setError(err.message || 'Couldn’t change that.');
         }
     }
@@ -58,20 +72,28 @@ export default function Reconciliation({ reconciliation: r, summary: initialSumm
     const add = (row) => run(async () => { await api.post(`/api/reconciliations/${r.id}/rows/${row.index}/add`); reload(); });
 
     const difference = summary.difference_cents;
-    const section = (title, rows) => rows.length > 0 && (
+    const section = (title, rows) => {
+        if (rows.length === 0) return null;
+        const toLookAt = rows.filter((l) => !l.cleared && !l.checked).length;
+        const rowClass = (line) => (line.cleared ? 'reconcile__line--cleared' : line.checked ? 'reconcile__line--checked' : undefined);
+
+        return (
         <div className="card card--flush page-section">
             <table className="table reconcile__lines">
                 <thead>
                     <tr>
                         <th className="reconcile__tick" aria-label="Cleared" />
-                        <th>{title}</th>
+                        <th>
+                            {title}
+                            {editable && <span className="reconcile__left">{toLookAt === 0 ? 'all looked at' : `${toLookAt} to look at`}</span>}
+                        </th>
                         <th>Date</th>
                         <th className="table__cell--end">Amount</th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((line) => (
-                        <tr key={line.id} className={line.cleared ? 'reconcile__line--cleared' : undefined}>
+                        <tr key={line.id} className={rowClass(line)}>
                             <td className="reconcile__tick">
                                 <input
                                     type="checkbox"
@@ -81,7 +103,19 @@ export default function Reconciliation({ reconciliation: r, summary: initialSumm
                                     aria-label={`Cleared: ${line.memo}`}
                                 />
                             </td>
-                            <td>{line.memo} <span className="table__cell--muted">#{line.entry_number}</span></td>
+                            <td>
+                                {line.memo} <span className="table__cell--muted">#{line.entry_number}</span>
+                                {editable && !line.cleared && (
+                                    <button
+                                        type="button"
+                                        onClick={() => check(line)}
+                                        className={`reconcile__mark${line.checked ? ' reconcile__mark--on' : ''}`}
+                                        title={line.checked ? 'Looked at: not on this statement. Click to undo.' : 'Looked at: not on this statement'}
+                                    >
+                                        {line.checked ? <><Eye weight="fill" /> Not on statement</> : 'Not on statement'}
+                                    </button>
+                                )}
+                            </td>
                             <td className="table__cell--muted">{formatShortDate(line.date)}</td>
                             <td className="table__cell--end table__cell--numeric">{money(Math.abs(line.cents))}</td>
                         </tr>
@@ -89,7 +123,8 @@ export default function Reconciliation({ reconciliation: r, summary: initialSumm
                 </tbody>
             </table>
         </div>
-    );
+        );
+    };
 
     return (
         <AppLayout>

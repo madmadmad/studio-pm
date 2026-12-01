@@ -217,6 +217,7 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('reconciliations/preview', [ReconciliationController::class, 'preview']);
         Route::post('reconciliations', [ReconciliationController::class, 'store']);
         Route::post('reconciliations/{reconciliation}/lines/{line}', [ReconciliationController::class, 'toggle']);
+        Route::post('reconciliations/{reconciliation}/lines/{line}/checked', [ReconciliationController::class, 'check']);
         Route::post('reconciliations/{reconciliation}/rows/{row}/add', [ReconciliationController::class, 'addMissing'])->whereNumber('row');
         Route::post('reconciliations/{reconciliation}/finish', [ReconciliationController::class, 'finish']);
         Route::post('reconciliations/{reconciliation}/reopen', [ReconciliationController::class, 'reopen']);

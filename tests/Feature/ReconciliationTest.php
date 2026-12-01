@@ -104,6 +104,28 @@ class ReconciliationTest extends TestCase
         $this->assertSame(0, JournalLine::whereNotNull('bank_reconciliation_id')->count());
     }
 
+    public function test_an_entry_looked_at_and_not_on_the_statement_is_marked_for_this_statement_only(): void
+    {
+        $id = $this->startSeptember()->json('id');
+        $figma = JournalLine::where('account_id', $this->card->id)->whereHas('entry', fn ($q) => $q->where('memo', 'Figma'))->sole();
+        $adobe = JournalLine::where('account_id', $this->card->id)->whereHas('entry', fn ($q) => $q->where('memo', 'Adobe'))->sole();
+
+        $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/lines/{$figma->id}/checked", ['checked' => true])->assertNoContent();
+        $this->page($id)->assertInertia(fn ($p) => $p->where('lines', fn ($lines) => collect($lines)->firstWhere('id', $figma->id)['checked'] === true));
+
+        // A ticked one is on the statement, so it can't be marked as not.
+        $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/lines/{$adobe->id}/checked", ['checked' => true])
+            ->assertUnprocessable()->assertJsonPath('message', 'That entry is ticked as on the statement. Untick it first.');
+
+        // Ticking it after all takes the mark off.
+        $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/lines/{$figma->id}", ['cleared' => true])->assertOk();
+        $this->assertNull(BankReconciliation::find($id)->checked_line_ids);
+
+        // The accountant can't mark anything.
+        $accountant = User::factory()->create(['role' => User::ROLE_ACCOUNTANT]);
+        $this->actingAs($accountant)->postJson("/api/reconciliations/{$id}/lines/{$figma->id}/checked", ['checked' => false])->assertForbidden();
+    }
+
     public function test_the_next_statement_starts_where_the_last_ended(): void
     {
         $id = $this->startSeptember()->json('id');

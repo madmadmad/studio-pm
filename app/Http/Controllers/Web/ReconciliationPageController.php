@@ -57,6 +57,7 @@ class ReconciliationPageController extends Controller
             ? $reconciliation->lines()->with('entry')->get()->sortBy(fn ($l) => $l->entry->entry_date->toDateString())->values()
             : $this->reconciler->candidates($reconciliation);
         $latest = $this->reconciler->latestCompleted($reconciliation->account);
+        $checked = $reconciliation->checked_line_ids ?? [];
 
         return Inertia::render('Bookkeeping/Reconciliation', [
             'reconciliation' => [
@@ -88,6 +89,7 @@ class ReconciliationPageController extends Controller
                 'memo' => $line->description ?: $line->entry->memo,
                 'cents' => $sign * ($line->debit_cents - $line->credit_cents),
                 'cleared' => $line->bank_reconciliation_id === $reconciliation->id,
+                'checked' => in_array($line->id, $checked, true),
             ])->values(),
             // The export's rows the books don't have yet.
             'missing' => collect($reconciliation->statement_rows ?? [])

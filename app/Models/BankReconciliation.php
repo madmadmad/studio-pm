@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 // in checking, what's owed on the card.
 class BankReconciliation extends Model
 {
-    protected $fillable = ['account_id', 'statement_date', 'starting_balance_cents', 'statement_ending_balance_cents', 'statement_rows', 'statement_file_path', 'statement_file_name', 'statement_beginning_cents', 'statement_balances', 'completed_at', 'created_by', 'completed_by'];
+    protected $fillable = ['account_id', 'statement_date', 'starting_balance_cents', 'statement_ending_balance_cents', 'statement_rows', 'checked_line_ids', 'statement_file_path', 'statement_file_name', 'statement_beginning_cents', 'statement_balances', 'completed_at', 'created_by', 'completed_by'];
 
     protected $casts = [
         'statement_date' => 'date',
@@ -22,6 +22,8 @@ class BankReconciliation extends Model
         'statement_ending_balance_cents' => 'integer',
         'statement_beginning_cents' => 'integer',
         'statement_rows' => 'array',
+        // Entries looked at and found not on this statement.
+        'checked_line_ids' => 'array',
         'statement_balances' => 'array',
         'completed_at' => 'datetime',
     ];

@@ -74,6 +74,60 @@
         color: var(--color-text-muted);
     }
 
+    // Looked at and not on this statement: set back, but not done.
+    &__line--checked td:not(.reconcile__tick) {
+        background-color: var(--color-surface-muted);
+    }
+
+    // How many entries in a section haven't been ticked or marked yet.
+    &__left {
+        margin-left: var(--space-2);
+        font-weight: var(--font-weight-normal);
+        color: var(--color-text-muted);
+    }
+
+    // "Not on statement": shown on hover until it's set, then always.
+    &__mark {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        margin-left: var(--space-2);
+        padding: 0 var(--space-2);
+        font: inherit;
+        font-size: var(--font-size-xs);
+        line-height: 1.6;
+        color: var(--color-text-muted);
+        background: none;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        cursor: pointer;
+        opacity: 0;
+
+        svg {
+            width: 0.875em;
+            height: 0.875em;
+        }
+
+        tr:hover &,
+        &:focus-visible {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            opacity: 1;
+        }
+
+        &:hover {
+            color: var(--color-text);
+        }
+
+        &--on {
+            opacity: 1;
+            color: var(--color-text);
+            background-color: var(--color-surface);
+        }
+    }
+
     &__missing-amount {
         display: inline-flex;
         align-items: center;
