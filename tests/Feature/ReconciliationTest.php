@@ -126,6 +126,44 @@ class ReconciliationTest extends TestCase
         $this->actingAs($accountant)->postJson("/api/reconciliations/{$id}/lines/{$figma->id}/checked", ['checked' => false])->assertForbidden();
     }
 
+    // A category picked for a ticked expense reposts it: the undo and the
+    // new line come along onto the statement in progress.
+    public function test_a_ticked_expense_reposted_mid_statement_keeps_the_statement_tidy(): void
+    {
+        $id = $this->startSeptember()->json('id');
+        $adobe = Expense::firstWhere('name', 'Adobe');
+        $category = \App\Models\ExpenseCategory::create(['name' => 'Subs', 'color' => '#595F64', 'account_id' => Account::where('name', 'Subcontractors')->value('id')]);
+
+        $this->actingAs($this->admin)->putJson("/api/expenses/{$adobe->id}", ['category_id' => $category->id])->assertOk();
+
+        $adobeLines = JournalLine::where('account_id', $this->card->id)->whereHas('entry', fn ($q) => $q->where('source_type', $adobe->getMorphClass())->where('source_id', $adobe->id))->get();
+        $this->assertCount(3, $adobeLines);
+        $this->assertTrue($adobeLines->every(fn ($l) => $l->bank_reconciliation_id === $id));
+        $this->page($id)->assertInertia(fn ($p) => $p->where('summary.difference_cents', -500));
+    }
+
+    // One reposted after its statement was ticked and then finished (before
+    // the above): next month ticks the undo and the new line together.
+    public function test_an_undo_and_its_repost_left_from_a_finished_statement_tick_together_next_month(): void
+    {
+        $id = $this->startSeptember()->json('id');
+        $adobe = Expense::firstWhere('name', 'Adobe');
+        $category = \App\Models\ExpenseCategory::create(['name' => 'Subs', 'color' => '#595F64', 'account_id' => Account::where('name', 'Subcontractors')->value('id')]);
+        $this->actingAs($this->admin)->putJson("/api/expenses/{$adobe->id}", ['category_id' => $category->id])->assertOk();
+        // As it was before: only the original line ticked.
+        $entries = \App\Models\JournalEntry::where('source_type', $adobe->getMorphClass())->where('source_id', $adobe->id)->orderBy('id')->get();
+        JournalLine::whereIn('journal_entry_id', $entries->slice(1)->pluck('id'))->where('account_id', $this->card->id)->get()->each->update(['bank_reconciliation_id' => null]);
+        $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/rows/2/add")->assertNoContent();
+        $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/finish")->assertNoContent();
+
+        $next = $this->actingAs($this->admin)->postJson('/api/reconciliations', ['account_id' => $this->card->id, 'statement_date' => '2026-10-15', 'ending_balance' => '145.00'])->json('id');
+
+        // Figma waits; the undo and the repost are ticked.
+        $this->page($next)->assertInertia(fn ($p) => $p
+            ->where('lines', fn ($lines) => collect($lines)->where('cleared', true)->count() === 2 && collect($lines)->count() === 3)
+            ->where('summary.difference_cents', 0));
+    }
+
     public function test_the_next_statement_starts_where_the_last_ended(): void
     {
         $id = $this->startSeptember()->json('id');

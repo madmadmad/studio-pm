@@ -41,12 +41,37 @@ abstract class Poster
                 return $live;
             }
 
-            if ($live) {
-                $this->ledger->reverse($live);
+            $reversal = $live ? $this->ledger->reverse($live) : null;
+            $posted = $draft ? $this->ledger->post($draft['date'], $draft['lines'], $draft['memo'], $current) : null;
+            if ($reversal) {
+                $this->carryTicks($live, $reversal, $posted);
             }
 
-            return $draft ? $this->ledger->post($draft['date'], $draft['lines'], $draft['memo'], $current) : null;
+            return $posted;
         });
+    }
+
+    // A line ticked on a statement still being reconciled, reposted (its
+    // category changed, say): the undo and the new line are ticked on that
+    // statement too, so it isn't left with two unticked lines for the
+    // next month. They cancel unless the amount changed -- and then the
+    // difference shows it.
+    private function carryTicks(JournalEntry $live, JournalEntry $reversal, ?JournalEntry $posted): void
+    {
+        foreach ($live->lines()->whereNotNull('bank_reconciliation_id')->with('bankReconciliation')->get() as $line) {
+            $statement = $line->bankReconciliation;
+            if (! $statement || $statement->isCompleted()) {
+                continue;
+            }
+            $undo = $reversal->lines()->where('account_id', $line->account_id)
+                ->where('debit_cents', $line->credit_cents)->where('credit_cents', $line->debit_cents)
+                ->whereNull('bank_reconciliation_id')->first();
+            $undo?->update(['bank_reconciliation_id' => $statement->id]);
+            if ($posted && $posted->entry_date->lte($statement->statement_date)) {
+                $posted->lines()->where('account_id', $line->account_id)->whereNull('bank_reconciliation_id')
+                    ->first()?->update(['bank_reconciliation_id' => $statement->id]);
+            }
+        }
     }
 
     // Before a record is saved or deleted: refuse the change if it would

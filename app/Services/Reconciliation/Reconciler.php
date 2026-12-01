@@ -190,17 +190,45 @@ class Reconciler
     }
 
     // Ticks each candidate whose entry was reversed by another candidate's
-    // entry, and that one; returns their line ids.
+    // entry, and that one. Then a record reposted after an earlier
+    // statement was finished (its category changed, say): the undo of the
+    // line that statement cleared, and the record's new line for the same
+    // amount, tick together -- they cancel, and the bank saw neither.
+    // Returns their line ids.
     private function tickReversedPairs(BankReconciliation $r, Collection $lines): array
     {
         $byEntry = $lines->keyBy('journal_entry_id');
         $ids = [];
+        $tick = function (JournalLine ...$pair) use ($r, &$ids) {
+            foreach ($pair as $line) {
+                $line->update(['bank_reconciliation_id' => $r->id]);
+                $ids[] = $line->id;
+            }
+        };
         foreach ($lines as $line) {
             $original = $line->entry->reverses_entry_id ? $byEntry->get($line->entry->reverses_entry_id) : null;
             if ($original && $original->debit_cents - $original->credit_cents === $line->credit_cents - $line->debit_cents) {
-                $original->update(['bank_reconciliation_id' => $r->id]);
-                $line->update(['bank_reconciliation_id' => $r->id]);
-                array_push($ids, $original->id, $line->id);
+                $tick($original, $line);
+            }
+        }
+
+        foreach ($lines as $undo) {
+            $entry = $undo->entry;
+            if (! $entry->reverses_entry_id || ! $entry->source_type || in_array($undo->id, $ids, true)) {
+                continue;
+            }
+            $cents = $undo->credit_cents - $undo->debit_cents; // what the undone line was
+            $cleared = JournalLine::where('journal_entry_id', $entry->reverses_entry_id)->where('account_id', $undo->account_id)
+                ->whereRaw('cast(debit_cents as signed) - cast(credit_cents as signed) = ?', [$cents])
+                ->whereHas('bankReconciliation', fn ($q) => $q->whereNotNull('completed_at'))->exists();
+            $repost = $cleared ? $lines->first(fn (JournalLine $l) => ! in_array($l->id, $ids, true)
+                && $l->id !== $undo->id
+                && ! $l->entry->reverses_entry_id
+                && $l->entry->source_type === $entry->source_type && $l->entry->source_id === $entry->source_id
+                && $l->entry->id > $entry->reverses_entry_id
+                && $l->debit_cents - $l->credit_cents === $cents) : null;
+            if ($repost) {
+                $tick($undo, $repost);
             }
         }
 
