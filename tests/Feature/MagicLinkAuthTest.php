@@ -59,11 +59,29 @@ class MagicLinkAuthTest extends TestCase
         $contact = $this->portalContact();
         $rawToken = app(MagicLinkBroker::class)->issue($contact);
 
-        $response = $this->get($this->signedLink($contact, $rawToken));
+        $response = $this->post($this->signedLink($contact, $rawToken));
 
         $response->assertRedirect('/portal');
         $this->assertAuthenticatedAs($contact, 'client');
         $this->assertNotNull($contact->magicLinks()->first()->used_at);
+    }
+
+    // Microsoft 365's Safe Links opens every link in an email (HEAD, then
+    // sometimes GET) before the client can. Opening it only shows the Sign
+    // in button; the link is spent only when that's pressed.
+    public function test_opening_the_link_signs_no_one_in_and_leaves_it_for_the_button(): void
+    {
+        $contact = $this->portalContact();
+        $rawToken = app(MagicLinkBroker::class)->issue($contact);
+        $url = $this->signedLink($contact, $rawToken);
+
+        $this->call('HEAD', $url)->assertOk();
+        $this->get($url)->assertInertia(fn ($page) => $page->component('Portal/Auth/ConfirmSignIn')->where('action', $url));
+        $this->assertGuest('client');
+        $this->assertNull($contact->magicLinks()->first()->used_at);
+
+        $this->post($url)->assertRedirect('/portal');
+        $this->assertAuthenticatedAs($contact, 'client');
     }
 
     public function test_a_used_link_cannot_be_used_again(): void
@@ -72,7 +90,7 @@ class MagicLinkAuthTest extends TestCase
         $rawToken = app(MagicLinkBroker::class)->issue($contact);
         $url = $this->signedLink($contact, $rawToken);
 
-        $this->get($url)->assertRedirect('/portal');
+        $this->post($url)->assertRedirect('/portal');
         auth('client')->logout();
 
         $response = $this->get($url);

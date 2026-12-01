@@ -72,12 +72,18 @@ class AccountantAccessTest extends TestCase
         auth()->forgetGuards();
         $this->app['session']->flush();
 
-        $this->get($link)->assertRedirect('/bookkeeping');
+        // Opening it (as a mail scanner does) signs no one in and leaves it
+        // for the Sign in button.
+        $this->call('HEAD', $link)->assertOk();
+        $this->get($link)->assertInertia(fn ($page) => $page->component('Auth/ConfirmLinkSignIn')->where('action', $link));
+        $this->assertGuest('web');
+
+        $this->post($link)->assertRedirect('/bookkeeping');
         $this->assertAuthenticatedAs($casey, 'web');
 
         auth()->forgetGuards();
         $this->app['session']->flush();
-        $this->get($link)->assertRedirect('/login');
+        $this->post($link)->assertRedirect('/login');
         $this->assertGuest('web');
     }
 

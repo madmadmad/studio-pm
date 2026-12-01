@@ -49,7 +49,8 @@ class PortalInviteTest extends TestCase
 
         auth()->guard('web')->logout();
         $this->travel(3)->days();
-        $this->get($url)->assertRedirect('/portal');
+        $this->get($url)->assertInertia(fn ($page) => $page->component('Portal/Auth/ConfirmSignIn'));
+        $this->post($url)->assertRedirect('/portal');
         $this->assertAuthenticatedAs($contact->fresh(), 'client');
     }
 

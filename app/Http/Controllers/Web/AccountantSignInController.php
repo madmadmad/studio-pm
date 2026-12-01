@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AccountantSignIn;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 // The accountant signs in by an emailed link (App\Services\AccountantSignIn),
 // asked for on the sign-in page. The reply never says whether the email
@@ -27,6 +28,14 @@ class AccountantSignInController extends Controller
         }
 
         return back()->with('status', "If that's the accountant's email, a sign-in link is on its way. It works for 20 minutes.");
+    }
+
+    // The emailed link opens a page with a Sign in button, and signs in
+    // only when it's pressed: mail scanners (Microsoft 365's Safe Links)
+    // open every link first, and mustn't use it up.
+    public function confirm(Request $request)
+    {
+        return Inertia::render('Auth/ConfirmLinkSignIn', ['action' => $request->fullUrl()]);
     }
 
     public function verify(Request $request, User $user, string $token, AccountantSignIn $signIn)

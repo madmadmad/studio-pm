@@ -37,30 +37,30 @@ class PortalAuthController extends Controller
         return back()->with('status', 'If that email has portal access, a sign-in link is on its way.');
     }
 
-    public function verify(Request $request, int $contactId, string $token)
+    // The emailed link opens a page with a Sign in button; it doesn't sign
+    // anyone in. Microsoft 365 (Mercy College's mail, Dec 2026) opens every
+    // link in an email before the client does, and used to spend the
+    // one-time link -- signing its scanner in -- so the client's own click
+    // always found it used. Scanners don't press buttons.
+    public function confirm(Request $request, int $contactId, string $token)
     {
-        if (! $request->hasValidSignature()) {
-            return Inertia::render('Portal/Auth/LinkInvalid', ['reason' => 'invalid']);
-        }
-
-        $contact = Contact::find($contactId);
-
-        // An older link (a message email's lasts three days) mustn't get
-        // someone back in after their access was revoked.
-        if (! $contact || ! $contact->hasPortalAccess()) {
-            return Inertia::render('Portal/Auth/LinkInvalid', ['reason' => 'invalid']);
-        }
-
-        $result = $this->links->consume($contact, $token);
+        $contact = $this->linkContact($request, $contactId);
+        $result = $contact ? $this->links->check($contact, $token) : MagicLinkResult::Invalid;
 
         if ($result !== MagicLinkResult::Valid) {
-            $reason = match ($result) {
-                MagicLinkResult::AlreadyUsed => 'used',
-                MagicLinkResult::Expired => 'expired',
-                MagicLinkResult::Invalid => 'invalid',
-            };
+            return $this->invalid($result);
+        }
 
-            return Inertia::render('Portal/Auth/LinkInvalid', ['reason' => $reason]);
+        return Inertia::render('Portal/Auth/ConfirmSignIn', ['action' => $request->fullUrl()]);
+    }
+
+    public function verify(Request $request, int $contactId, string $token)
+    {
+        $contact = $this->linkContact($request, $contactId);
+        $result = $contact ? $this->links->consume($contact, $token) : MagicLinkResult::Invalid;
+
+        if ($result !== MagicLinkResult::Valid) {
+            return $this->invalid($result);
         }
 
         $contact->forceFill([
@@ -81,6 +81,28 @@ class PortalAuthController extends Controller
         }
 
         return redirect('/portal');
+    }
+
+    // The contact a signed link is for -- or null when the signature's bad,
+    // or their access has gone since (a message email's link lasts three
+    // days, and mustn't get someone back in after access was revoked).
+    private function linkContact(Request $request, int $contactId): ?Contact
+    {
+        if (! $request->hasValidSignature()) {
+            return null;
+        }
+        $contact = Contact::find($contactId);
+
+        return $contact && $contact->hasPortalAccess() ? $contact : null;
+    }
+
+    private function invalid(MagicLinkResult $result)
+    {
+        return Inertia::render('Portal/Auth/LinkInvalid', ['reason' => match ($result) {
+            MagicLinkResult::AlreadyUsed => 'used',
+            MagicLinkResult::Expired => 'expired',
+            default => 'invalid',
+        }]);
     }
 
     public function logout(Request $request)

@@ -66,6 +66,22 @@ class MagicLinkBroker
      * waits for the first to commit its used_at write before it can even
      * read the row.
      */
+    // What consume() would say, without using the link up: for the page
+    // the emailed link opens, which only signs in once its button is
+    // pressed. Mail scanners (Microsoft 365's Safe Links) open every link
+    // before the client can, and must not spend it.
+    public function check(Contact $contact, string $rawToken): MagicLinkResult
+    {
+        $link = $contact->magicLinks()->where('token_hash', hash('sha256', $rawToken))->first();
+
+        return match (true) {
+            ! $link => MagicLinkResult::Invalid,
+            $link->isUsed() => MagicLinkResult::AlreadyUsed,
+            $link->isExpired() => MagicLinkResult::Expired,
+            default => MagicLinkResult::Valid,
+        };
+    }
+
     public function consume(Contact $contact, string $rawToken): MagicLinkResult
     {
         return DB::transaction(function () use ($contact, $rawToken) {

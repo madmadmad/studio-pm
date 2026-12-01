@@ -65,7 +65,10 @@ Route::middleware('guest')->group(function () {
 
 // Signed, not guest-gated -- a link may be opened while an older session
 // is still around; the signature and its one-time token are the real gate.
-Route::get('/login/link/{user}/{token}', [AccountantSignInController::class, 'verify'])->middleware('signed')->name('login.link.verify');
+// Opening it only shows a Sign in button (mail scanners open links too);
+// pressing it -- a POST to the same signed URL -- signs in.
+Route::get('/login/link/{user}/{token}', [AccountantSignInController::class, 'confirm'])->middleware('signed')->name('login.link.verify');
+Route::post('/login/link/{user}/{token}', [AccountantSignInController::class, 'verify'])->middleware('signed')->name('login.link.submit');
 
 Route::get('/p/{token}', [PublicProposalController::class, 'show'])->name('proposals.public');
 Route::get('/p/{token}/pdf', [PublicProposalController::class, 'pdf'])->name('proposals.public.pdf');
@@ -223,7 +226,10 @@ Route::prefix('portal')->name('portal.')->group(function () {
 
     // Signed, not guest-gated -- a client may click a fresh link while an
     // older session/tab is still open, and the signature is the real gate.
-    Route::get('/login/verify/{contactId}/{token}', [PortalAuthController::class, 'verify'])->name('verify');
+    // Opening the link only shows a Sign in button (mail scanners open
+    // links too); pressing it -- a POST to the same signed URL -- signs in.
+    Route::get('/login/verify/{contactId}/{token}', [PortalAuthController::class, 'confirm'])->name('verify');
+    Route::post('/login/verify/{contactId}/{token}', [PortalAuthController::class, 'verify'])->name('verify.submit');
 
     Route::middleware(['auth:client', 'portal.access', 'portal.preview'])->group(function () {
         Route::post('/logout', [PortalAuthController::class, 'logout'])->name('logout');
