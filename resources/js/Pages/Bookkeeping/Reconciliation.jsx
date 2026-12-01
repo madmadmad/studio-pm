@@ -65,7 +65,9 @@ export default function Reconciliation({ reconciliation: r, summary: initialSumm
         }
     }
 
-    const reload = () => router.reload();
+    // Fresh state, not just fresh props: lines and summary are held in
+    // state, so a line just added (or a finish/reopen) shows at once.
+    const reload = () => router.reload({ preserveState: false, preserveScroll: true });
     const finish = () => run(async () => { await api.post(`/api/reconciliations/${r.id}/finish`); reload(); });
     const reopen = () => run(async () => { await api.post(`/api/reconciliations/${r.id}/reopen`); reload(); });
     const cancel = () => run(async () => { await api.delete(`/api/reconciliations/${r.id}`); router.visit('/bookkeeping/reconcile'); });
