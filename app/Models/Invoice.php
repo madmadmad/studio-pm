@@ -40,6 +40,9 @@ class Invoice extends Model
         'last_viewed_at' => UtcDateTime::class,
         'reminders_enabled' => 'boolean',
         'collecting_in_bonsai' => 'boolean',
+        // Imported from Bonsai: never sent automatic reminders. Set only
+        // by the import, so not fillable.
+        'from_bonsai' => 'boolean',
         'next_repeat_on' => 'date',
         'contact_ids' => 'array',
         'repeat_cc' => 'array',
@@ -325,8 +328,9 @@ class Invoice extends Model
     // "Automatic reminders" dropdown.
     public function effectiveRemindersEnabled(): bool
     {
-        // Bonsai's own reminders are still chasing it.
-        if ($this->collecting_in_bonsai) {
+        // Bonsai's own reminders are still chasing it -- or did: an invoice
+        // from Bonsai never gets the app's, even once it's collected here.
+        if ($this->collecting_in_bonsai || $this->from_bonsai) {
             return false;
         }
 

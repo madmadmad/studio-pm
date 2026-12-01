@@ -48,6 +48,14 @@ class SendInvoiceEmailJob implements ShouldQueue
             return;
         }
 
+        // Bonsai already emailed this invoice's client; the app never
+        // reminds them automatically (a send from the team still goes).
+        if ($invoiceSend->type === InvoiceSend::TYPE_REMINDER && $invoice->from_bonsai) {
+            $invoiceSend->update(['status' => InvoiceSend::STATUS_CANCELLED, 'failure_reason' => 'Invoices from Bonsai get no automatic reminders.']);
+
+            return;
+        }
+
         // Everyone it goes to (HasRecipients), as they stand now.
         $to = $invoice->recipientEmails();
 

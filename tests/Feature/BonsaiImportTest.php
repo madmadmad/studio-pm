@@ -98,6 +98,8 @@ class BonsaiImportTest extends TestCase
         // The unpaid one is still Bonsai's to collect (no reminders from here).
         $this->assertTrue(Invoice::where('status', 'sent')->sole()->collecting_in_bonsai);
         $this->assertSame(0, Invoice::where('status', 'paid')->where('collecting_in_bonsai', true)->count());
+        // Every one is marked as from Bonsai, for good (no reminders).
+        $this->assertSame(0, Invoice::where('from_bonsai', false)->count());
 
         $invoice = Invoice::where('invoice_number', 1001)->first();
         $this->assertSame('paid', $invoice->status);

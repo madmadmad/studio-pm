@@ -751,7 +751,7 @@ class BonsaiImport
             ]);
             // Still unpaid: the client pays through Bonsai, so the app sends
             // no reminders for it until the team moves it over.
-            $invoice->forceFill(['invoice_number' => $number, 'legacy_number' => $legacy, 'collecting_in_bonsai' => $row['status'] !== 'paid'])->save();
+            $invoice->forceFill(['invoice_number' => $number, 'legacy_number' => $legacy, 'collecting_in_bonsai' => $row['status'] !== 'paid', 'from_bonsai' => true])->save();
             $this->records->remember($key, $invoice);
             $this->report->count($row['status'] === 'paid' ? 'Invoices, paid' : 'Invoices, open');
 

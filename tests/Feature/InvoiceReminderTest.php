@@ -178,6 +178,28 @@ class InvoiceReminderTest extends TestCase
         $this->assertDatabaseHas('invoice_sends', ['invoice_id' => $invoice->id, 'reminder_rule' => 'due_plus_7']);
     }
 
+    // Bonsai already emailed it: no automatic reminder ever, even once it's
+    // collected here, sent again from the app, or set to remind -- and a
+    // reminder already queued is dropped before it goes.
+    public function test_an_invoice_from_bonsai_never_gets_an_automatic_reminder(): void
+    {
+        Mail::fake();
+        $invoice = $this->makeSentInvoice(['collecting_in_bonsai' => true, 'reminders_enabled' => true]);
+        $invoice->forceFill(['from_bonsai' => true])->save();
+        $this->travelToDueOffset(7);
+
+        $this->actingAs(User::factory()->create())->postJson("/api/invoices/{$invoice->id}/collect-here")
+            ->assertOk()->assertJsonPath('collecting_in_bonsai', false)->assertJsonPath('effective_reminders_enabled', false);
+        $this->artisan('invoices:send-reminders');
+        $this->assertDatabaseCount('invoice_sends', 0);
+
+        $send = $invoice->invoiceSends()->create(['type' => \App\Models\InvoiceSend::TYPE_REMINDER, 'reminder_rule' => 'due_plus_7', 'status' => \App\Models\InvoiceSend::STATUS_QUEUED]);
+        \App\Jobs\SendInvoiceEmailJob::dispatchSync($send->id);
+        $this->assertSame(\App\Models\InvoiceSend::STATUS_CANCELLED, $send->fresh()->status);
+        Mail::assertNothingQueued();
+        Mail::assertNothingSent();
+    }
+
     public function test_reminders_respect_the_per_invoice_override_even_when_the_client_default_is_on(): void
     {
         Mail::fake();

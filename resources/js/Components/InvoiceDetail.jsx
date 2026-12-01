@@ -609,7 +609,17 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                     </InvoiceSection>
                 )}
 
-                {invoice.status !== 'draft' && invoice.status !== 'paid' && !invoice.collecting_in_bonsai && (
+                {/* Collected here now, but Bonsai already emailed it: no
+                    automatic reminders, ever (Invoice::effectiveRemindersEnabled). */}
+                {invoice.status !== 'draft' && invoice.status !== 'paid' && !invoice.collecting_in_bonsai && invoice.from_bonsai && (
+                    <InvoiceSection bare={bare} title="Reminders">
+                        <p className="detail-list__item">
+                            None: this invoice came from Bonsai, so the app never sends it automatic reminders. Send one yourself if it needs a nudge.
+                        </p>
+                    </InvoiceSection>
+                )}
+
+                {invoice.status !== 'draft' && invoice.status !== 'paid' && !invoice.collecting_in_bonsai && !invoice.from_bonsai && (
                     <InvoiceSection bare={bare} title="Reminders">
                         <ul className="detail-list">
                             {reminderRows(invoice).map((row) => (
