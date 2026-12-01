@@ -236,14 +236,9 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                     if (service.unit === 'fixed') next.quantity = 1;
                 }
             }
-            // A custom item has no service name, so its details double as
-            // its name -- as plain text, since the name can't hold formatting.
-            if (field === 'service_id' && !value) {
-                next.description = toPlainText(next.details);
-            }
-            if (field === 'details' && !next.service_id) {
-                next.description = toPlainText(value);
-            }
+            // A custom item gets the name typed for it (Name, above its
+            // details); switching from a service starts it at that service's
+            // name, to edit.
             return next;
         });
         setForm({ ...form, items });
@@ -281,6 +276,9 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
             return null;
         }
         const validItems = form.items
+            // A custom item left unnamed takes its details as its name, as
+            // custom items always did.
+            .map((i) => (!i.service_id && !i.description.trim() ? { ...i, description: toPlainText(i.details).slice(0, 255) } : i))
             .filter((i) => i.description.trim() && parseFloat(i.rate) >= 0)
             .map((i) => ({ ...i, details: isBlankRichText(i.details) ? null : i.details }));
         setSaving(true);
@@ -566,6 +564,17 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                                 </div>
                                 <div className="proposal-form__item-notes">
                                     <div className="proposal-form__details">
+                                        {!item.service_id && (
+                                            <input
+                                                type="text"
+                                                placeholder="Line item name"
+                                                aria-label="Line item name"
+                                                maxLength={255}
+                                                value={item.description}
+                                                onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                                                className="input input--xs proposal-form__item-name"
+                                            />
+                                        )}
                                         <RichTextEditor
                                             compact
                                             value={item.details}

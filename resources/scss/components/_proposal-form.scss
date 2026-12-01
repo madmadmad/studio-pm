@@ -115,6 +115,13 @@
         grid-column: span 9;
     }
 
+    // A custom item's name, above its notes (a service's is the service's).
+    &__item-name {
+        width: 100%;
+        height: var(--proposal-form-control-height);
+        margin-bottom: var(--space-2);
+    }
+
     // Grey until hovered, like every destructive action -- red is the brand.
     &__remove {
         font-size: var(--font-size-xs);
