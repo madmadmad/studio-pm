@@ -33,17 +33,22 @@ class InvoiceList
 
     public int $months;
 
+    // 'all', or 'bonsai' (imported from Bonsai) -- for tracking them while
+    // Bonsai still collects some. Temporary, for the launch (Dec 2026).
+    public string $source;
+
     public function __construct(array $filters = [])
     {
         $this->status = in_array($filters['status'] ?? null, self::STATUSES, true) ? $filters['status'] : 'all';
         $this->search = trim((string) ($filters['q'] ?? ''));
         $this->category = (string) ($filters['category'] ?? 'all');
         $this->months = MonthWindow::months($filters['months'] ?? MonthWindow::STEP);
+        $this->source = ($filters['source'] ?? null) === 'bonsai' ? 'bonsai' : 'all';
     }
 
     public static function fromRequest(Request $request): self
     {
-        return new self($request->only(['status', 'q', 'category', 'months']));
+        return new self($request->only(['status', 'q', 'category', 'months', 'source']));
     }
 
     public function windowed(): bool
@@ -79,6 +84,10 @@ class InvoiceList
             $query->whereNull('category_id');
         } elseif ($this->category !== 'all' && ctype_digit($this->category)) {
             $query->where('category_id', (int) $this->category);
+        }
+
+        if ($this->source === 'bonsai') {
+            $query->where('from_bonsai', true);
         }
 
         // The invoice number, client or project, as the search box says.
@@ -151,6 +160,7 @@ class InvoiceList
             'q' => $this->search,
             'category' => $this->category,
             'months' => $this->months,
+            'source' => $this->source,
         ];
     }
 }

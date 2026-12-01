@@ -50,12 +50,13 @@ const LIST_PROPS = ['invoices', 'filters', 'hasEarlier', 'metrics', 'hasInvoices
 
 // The filters as the page's address: defaults left out, so /invoices is
 // the plain list.
-function addressFor({ status, q, category, months }) {
+function addressFor({ status, q, category, months, source }) {
     const params = {};
     if (status && status !== 'all') params.status = status;
     if (q) params.q = q;
     if (category && category !== 'all') params.category = category;
     if (months && months > MONTHS_STEP) params.months = months;
+    if (source === 'bonsai') params.source = source;
     return params;
 }
 
@@ -429,6 +430,11 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                             {categories.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                         </select>
                     )}
+                    {/* Temporary, for the launch: the invoices imported from Bonsai. */}
+                    <select value={filters.source ?? 'all'} onChange={(e) => showList({ source: e.target.value, months: MONTHS_STEP })} aria-label="Source" className="input input--inline">
+                        <option value="all">All sources</option>
+                        <option value="bonsai">From Bonsai</option>
+                    </select>
                     <div className="filter-bar__pills">
                         {STATUS_FILTERS.map((f) => (
                             <button

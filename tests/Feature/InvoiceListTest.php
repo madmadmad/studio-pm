@@ -170,6 +170,19 @@ class InvoiceListTest extends TestCase
         $this->assertSame($this->ids($project, $host), $this->listed($this->page(['category' => 'nonsense'])));
     }
 
+    public function test_from_bonsai_lists_the_imported_invoices_with_any_status(): void
+    {
+        $imported = $this->invoice('2026-09-30', 'sent');
+        $imported->forceFill(['from_bonsai' => true])->save();
+        $importedPaid = $this->invoice('2026-10-01');
+        $importedPaid->forceFill(['from_bonsai' => true])->save();
+        $this->invoice('2026-10-02', 'sent');
+
+        $this->assertSame($this->ids($imported, $importedPaid), $this->listed($this->page(['source' => 'bonsai'])));
+        $this->assertSame($this->ids($imported), $this->listed($this->page(['source' => 'bonsai', 'status' => 'outstanding'])));
+        $this->assertCount(3, $this->listed($this->page()));
+    }
+
     public function test_an_unknown_status_is_all(): void
     {
         $this->invoice('2026-10-01');
