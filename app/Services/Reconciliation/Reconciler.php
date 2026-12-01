@@ -124,24 +124,38 @@ class Reconciler
             ->values();
     }
 
-    // Each export row ticks the line for the same amount, the closest date
-    // first, within MATCH_DAYS.
+    // The most lines one statement row (a deposit of several checks, a
+    // Bonsai payout of several invoices) is matched to as a group.
+    public const MAX_GROUP = 6;
+
+    // First, an entry that was undone and its reversal are ticked together:
+    // they net to nothing and the bank never saw either (a payment reposted
+    // when its invoice moved to Shared Costs, say). Then each export row
+    // ticks the line for the same amount, the closest date first, within
+    // MATCH_DAYS; and a row nothing matches on its own ticks the lines that
+    // add up to it (all one way, within MATCH_DAYS) -- only when exactly one
+    // such group does, else it's left to tick by hand.
     public function autoMatch(BankReconciliation $r): void
     {
         $rows = $r->statement_rows;
-        if (! $rows) {
-            return;
-        }
-        $free = $this->candidates($r)->filter(fn (JournalLine $line) => ! collect($rows)->contains('line_id', $line->id))->all();
+        $candidates = $this->candidates($r);
 
-        DB::transaction(function () use ($r, &$rows, &$free) {
+        DB::transaction(function () use ($r, &$rows, $candidates) {
+            $paired = $this->tickReversedPairs($r, $candidates->whereNull('bank_reconciliation_id'));
+            if (! $rows) {
+                return;
+            }
+
+            $taken = collect($rows)->flatMap(fn (array $row) => $row['line_ids'] ?? [$row['line_id']])->filter()->all();
+            $free = $candidates->filter(fn (JournalLine $line) => ! in_array($line->id, $taken, true) && ! in_array($line->id, $paired, true))->all();
+
             foreach ($rows as $i => $row) {
                 if ($row['line_id']) {
                     continue;
                 }
                 $best = null;
                 foreach ($free as $key => $line) {
-                    $days = abs(Carbon::parse($row['date'])->diffInDays($line->entry->entry_date));
+                    $days = $this->daysApart($row, $line);
                     if ($line->debit_cents - $line->credit_cents === $row['cents'] && $days <= self::MATCH_DAYS && ($best === null || $days < $best[1])) {
                         $best = [$key, $days];
                     }
@@ -153,8 +167,98 @@ class Reconciler
                     $line->update(['bank_reconciliation_id' => $r->id]);
                 }
             }
+
+            foreach ($rows as $i => $row) {
+                if ($row['line_id']) {
+                    continue;
+                }
+                $keys = $this->onlyGroupFor($row, $free);
+                if ($keys === null) {
+                    continue;
+                }
+                $ids = [];
+                foreach ($keys as $key) {
+                    $free[$key]->update(['bank_reconciliation_id' => $r->id]);
+                    $ids[] = $free[$key]->id;
+                    unset($free[$key]);
+                }
+                $rows[$i]['line_id'] = $ids[0];
+                $rows[$i]['line_ids'] = $ids;
+            }
             $r->update(['statement_rows' => $rows]);
         });
+    }
+
+    // Ticks each candidate whose entry was reversed by another candidate's
+    // entry, and that one; returns their line ids.
+    private function tickReversedPairs(BankReconciliation $r, Collection $lines): array
+    {
+        $byEntry = $lines->keyBy('journal_entry_id');
+        $ids = [];
+        foreach ($lines as $line) {
+            $original = $line->entry->reverses_entry_id ? $byEntry->get($line->entry->reverses_entry_id) : null;
+            if ($original && $original->debit_cents - $original->credit_cents === $line->credit_cents - $line->debit_cents) {
+                $original->update(['bank_reconciliation_id' => $r->id]);
+                $line->update(['bank_reconciliation_id' => $r->id]);
+                array_push($ids, $original->id, $line->id);
+            }
+        }
+
+        return $ids;
+    }
+
+    private function daysApart(array $row, JournalLine $line): int
+    {
+        return (int) abs(Carbon::parse($row['date'])->diffInDays($line->entry->entry_date));
+    }
+
+    // The keys of the only group of 2..MAX_GROUP free lines, all the row's
+    // way and within MATCH_DAYS of it, that add up to it -- or null when
+    // there's none, or more than one.
+    private function onlyGroupFor(array $row, array $free): ?array
+    {
+        $target = $row['cents'];
+        $pool = [];
+        foreach ($free as $key => $line) {
+            $cents = $line->debit_cents - $line->credit_cents;
+            if ($cents !== 0 && ($cents > 0) === ($target > 0) && abs($cents) < abs($target) && $this->daysApart($row, $line) <= self::MATCH_DAYS) {
+                $pool[] = [$key, abs($cents)];
+            }
+        }
+        usort($pool, fn ($a, $b) => $b[1] <=> $a[1]);
+        // What the lines from each position on add up to, to stop early.
+        $rest = [count($pool) => 0];
+        for ($i = count($pool) - 1; $i >= 0; $i--) {
+            $rest[$i] = $rest[$i + 1] + $pool[$i][1];
+        }
+
+        $found = [];
+        // A busy month can't stall it: past this many tries, it's left to
+        // tick by hand.
+        $budget = 100000;
+        $search = function (int $from, int $left, array $picked) use (&$search, &$found, &$budget, $pool, $rest) {
+            if (count($found) > 1 || $rest[$from] < $left || --$budget < 0) {
+                return;
+            }
+            if ($left === 0) {
+                if (count($picked) >= 2) {
+                    $found[] = $picked;
+                }
+
+                return;
+            }
+            if (count($picked) === self::MAX_GROUP) {
+                return;
+            }
+            for ($i = $from; $i < count($pool); $i++) {
+                if ($pool[$i][1] <= $left) {
+                    $search($i + 1, $left - $pool[$i][1], [...$picked, $pool[$i][0]]);
+                }
+            }
+        };
+        $search(0, abs($target), []);
+
+        return count($found) === 1 && $budget >= 0 ? $found[0] : null;
     }
 
     public function toggle(BankReconciliation $r, JournalLine $line, bool $cleared): void
@@ -198,7 +302,12 @@ class Reconciler
             return null;
         }
         $sign = self::sign($r->account);
-        $bankDates = collect($r->statement_rows ?? [])->whereNotNull('line_id')->pluck('date', 'line_id');
+        $bankDates = [];
+        foreach ($r->statement_rows ?? [] as $row) {
+            foreach ($row['line_ids'] ?? array_filter([$row['line_id']]) as $id) {
+                $bankDates[$id] = $row['date'];
+            }
+        }
         $cleared = JournalLine::with('entry')->where('bank_reconciliation_id', $r->id)->get()
             ->map(fn (JournalLine $l) => [
                 'date' => $bankDates[$l->id] ?? $l->entry->entry_date->toDateString(),

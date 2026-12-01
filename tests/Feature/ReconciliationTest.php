@@ -144,6 +144,41 @@ class ReconciliationTest extends TestCase
         $this->actingAs($this->admin)->postJson("/api/reconciliations/{$id}/finish")->assertNoContent();
     }
 
+    public function test_a_deposit_of_several_payments_and_an_undone_entry_are_ticked_for_you(): void
+    {
+        $checking = Account::forKey('checking');
+        $income = fn (string $amount, string $date, string $description) => Transaction::create([
+            'type' => 'income', 'amount' => $amount, 'category' => 'Other income', 'description' => $description, 'occurred_on' => $date, 'deposit_account_id' => $checking->id,
+        ]);
+        // Two checks deposited together.
+        $income('300.00', '2026-09-10', 'Check A');
+        $income('200.00', '2026-09-11', 'Check B');
+        // A payment recorded, then corrected: reversed and posted again.
+        $income('140.00', '2026-09-05', 'Films')->update(['amount' => '145.00']);
+        // Four that make $100 two ways (and out of the $500's 10 days, or
+        // they'd make it ambiguous too): left to tick by hand.
+        foreach (['60.00', '40.00', '70.00', '30.00'] as $amount) {
+            $income($amount, '2026-09-25', "Small {$amount}");
+        }
+
+        $id = $this->actingAs($this->admin)->post('/api/reconciliations', [
+            'account_id' => $checking->id, 'statement_date' => '2026-09-30', 'ending_balance' => '745.00',
+            'statement' => UploadedFile::fake()->createWithContent('bank.csv', implode("\n", [
+                'Date,Description,Comments,Check Number,Amount,Balance',
+                '09/06/2026,Ramp payment,,,$145.00,',
+                '09/12/2026,Mobile deposit,,,$500.00,',
+                '09/26/2026,Mobile deposit,,,$100.00,',
+            ])),
+        ], ['Accept' => 'application/json'])->assertOk()->json('id');
+
+        $cleared = JournalLine::where('bank_reconciliation_id', $id)->with('entry')->get();
+        $this->assertEqualsCanonicalizing(['Check A', 'Check B', 'Films', 'Films', 'Films'], $cleared->map(fn ($l) => $l->entry->memo === null ? null : (str_starts_with($l->entry->memo, 'Reverses') ? 'Films' : $l->entry->memo))->all());
+        $this->page($id)->assertInertia(fn ($p) => $p
+            ->where('summary.cleared_balance_cents', 64500)
+            ->where('summary.difference_cents', 10000)
+            ->has('missing', 1, fn ($row) => $row->where('cents', 10000)->etc()));
+    }
+
     public function test_the_accountant_sees_reconciliations_but_changes_nothing(): void
     {
         $id = $this->startSeptember()->json('id');
