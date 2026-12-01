@@ -227,7 +227,8 @@ class BonsaiImportTest extends TestCase
         $this->import();
 
         $second = Invoice::where('legacy_number', '1002-1')->sole();
-        $this->assertSame(1005, $second->invoice_number);
+        // At the top of Bonsai's range, clear of the numbers it goes on to use.
+        $this->assertSame(1999, $second->invoice_number);
         $this->assertSame('sent', $second->status);
     }
 

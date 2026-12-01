@@ -678,7 +678,11 @@ class BonsaiImport
     {
         usort($invoices, fn ($a, $b) => [$a['issued_date'], $a['bonsai_id']] <=> [$b['issued_date'], $b['bonsai_id']]);
         $taken = array_flip(Invoice::whereNotNull('invoice_number')->pluck('invoice_number')->all());
-        $nextFree = max(array_merge([999], array_keys($taken), array_map(fn ($i) => (int) $i['invoice_number'], $invoices))) + 1;
+        // A number Bonsai reused goes to the top of its range, counting
+        // down: Bonsai keeps numbering upward (a renumbered #1746 clashed
+        // with Bonsai's own #1746 in Dec 2026), and the app's own start at
+        // Invoice::FIRST_NUMBER.
+        $nextFree = Invoice::FIRST_NUMBER - 1;
         $hosting = InvoiceCategory::where('name', 'Hosting')->first();
         $this->sharedCosts = InvoiceCategory::where('name', 'Shared Costs')->with('revenueAccount')->first();
 
@@ -730,7 +734,10 @@ class BonsaiImport
             $legacy = null;
             if (isset($taken[$number])) {
                 $legacy = $inv['invoice_number'].'-1';
-                $number = $nextFree++;
+                while (isset($taken[$nextFree])) {
+                    $nextFree--;
+                }
+                $number = $nextFree--;
                 $this->report->review('Bonsai number already used (kept as its reference)', "{$label} → #{$number}, reference {$legacy}");
             }
             $taken[$number] = true;
