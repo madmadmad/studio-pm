@@ -198,7 +198,7 @@ function ReceiptPanel({ expense, file, onPick, onClear }) {
                         </div>
                         <div className="task-files__actions">
                             {current.url && (
-                                <a href={current.url} target="_blank" rel="noreferrer" title="View receipt" className="icon-btn icon-btn--secondary task-files__action">
+                                <a href={current.url} target="_blank" rel="noopener" title="View receipt" className="icon-btn icon-btn--secondary task-files__action">
                                     <DownloadSimple />
                                 </a>
                             )}
@@ -784,7 +784,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                                                 <div className="expenses__name">
                                                     {expense.name}
                                                     {expense.receipt_url && (
-                                                        <a href={expense.receipt_url} target="_blank" rel="noreferrer" title="View receipt" onClick={(e) => e.stopPropagation()} className="icon-btn icon-btn--secondary">
+                                                        <a href={expense.receipt_url} target="_blank" rel="noopener" title="View receipt" onClick={(e) => e.stopPropagation()} className="icon-btn icon-btn--secondary">
                                                             <PaperclipHorizontal />
                                                         </a>
                                                     )}
