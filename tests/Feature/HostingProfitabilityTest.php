@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\InvoiceCategory;
 use App\Models\User;
+use App\Services\HostingProfitabilityReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -120,5 +121,23 @@ class HostingProfitabilityTest extends TestCase
         $this->assertStringContainsString('"Alder & Finch Design",1200.00,1200.00,60.00,1140.00,95', $csv);
         $this->assertStringContainsString('"Not billed (servers no client pays for)",,,7.00,-7.00,', $csv);
         $this->assertStringContainsString('"Unassigned hosting cost",,,10.00,-10.00,', $csv);
+    }
+
+    // A client's own plan on our card, passed on at cost on a project
+    // invoice: their cost and what they were invoiced, never unassigned.
+    public function test_hosting_passed_on_at_cost_on_a_project_invoice_is_that_clients(): void
+    {
+        [$a, , , $hosting] = $this->setUpClients();
+        $project = $a->projects()->create(['name' => 'Website']);
+        $invoice = $a->invoices()->create(['project_id' => $project->id, 'status' => 'paid', 'issued_on' => '2026-01-30', 'due_on' => '2026-01-30', 'payment_terms' => 'net_30']);
+        $line = $invoice->items()->create(['description' => 'FRAMER.COM', 'amount' => 387.89, 'position' => 1]);
+        Expense::create(['name' => 'FRAMER.COM', 'amount' => 387.89, 'currency' => 'USD', 'date' => '2026-01-09', 'category_id' => $hosting->id,
+            'project_id' => $project->id, 'is_billable' => true, 'billing_status' => 'billed_and_paid', 'invoice_id' => $invoice->id, 'invoice_item_id' => $line->id]);
+
+        $report = HostingProfitabilityReport::forYear(2026);
+
+        $this->assertSame(0.0, $report['unassigned']);
+        $this->assertSame(['invoiced' => 387.89, 'paid' => 387.89, 'cost' => 387.89, 'margin' => 0.0], array_intersect_key($report['clients'][0], array_flip(['invoiced', 'paid', 'cost', 'margin'])));
+        $this->assertSame('Alder & Finch Design', $report['clients'][0]['name']);
     }
 }

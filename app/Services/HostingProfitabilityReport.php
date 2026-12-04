@@ -16,7 +16,9 @@ use Illuminate\Support\Carbon;
 // expenses dated that year), and the margin; month by month too. The
 // share of a bill split as Not billed (servers nobody is billed for) and
 // hosting bills not split yet are shown on their own, so no cost goes
-// missing.
+// missing. A hosting charge passed on to a client at cost on a project
+// invoice (a client's own Framer plan on our card) is that client's cost,
+// and the invoice line that billed it is hosting they were invoiced.
 class HostingProfitabilityReport
 {
     public static function forYear(int $year): array
@@ -36,28 +38,45 @@ class HostingProfitabilityReport
             ->with(['expense:id,date', 'company:id,name'])
             ->get();
 
+        $passedOn = $hostingExpenseCategory
+            ? Expense::where('category_id', $hostingExpenseCategory)->where('is_billable', true)->whereNotNull('project_id')->doesntHave('splits')
+                ->with(['project.company:id,name', 'invoiceItem.invoice'])->get()
+            : collect();
+        $passedCost = $passedOn->filter(fn (Expense $e) => Carbon::parse($e->date)->year === $year && $e->project->company);
+        $passedBilled = $passedOn->filter(fn (Expense $e) => $e->project->company && in_array($e->invoiceItem?->invoice?->status, ['sent', 'paid'], true)
+            && $e->invoiceItem->invoice->issued_on->year === $year);
+
         $unassigned = $hostingExpenseCategory
-            ? (float) Expense::where('category_id', $hostingExpenseCategory)->whereYear('date', $year)->doesntHave('splits')->sum('amount')
+            ? (float) Expense::where('category_id', $hostingExpenseCategory)->whereYear('date', $year)->doesntHave('splits')
+                ->whereNotIn('id', $passedOn->pluck('id'))->sum('amount')
             : 0.0;
 
         $notBilled = round((float) $splits->whereNull('company_id')->sum('amount'), 2);
 
-        $companies = $invoices->pluck('company')->merge($splits->pluck('company'))->filter()->unique('id')->sortBy('name');
+        $companies = $invoices->pluck('company')->merge($splits->pluck('company'))
+            ->merge($passedCost->map(fn (Expense $e) => $e->project->company))
+            ->merge($passedBilled->map(fn (Expense $e) => $e->project->company))
+            ->filter()->unique('id')->sortBy('name');
 
-        $clients = $companies->map(function ($company) use ($invoices, $splits) {
+        $clients = $companies->map(function ($company) use ($invoices, $splits, $passedCost, $passedBilled) {
             $theirs = $invoices->where('company_id', $company->id);
             $costs = $splits->where('company_id', $company->id);
+            $theirCharges = $passedCost->filter(fn (Expense $e) => $e->project->company_id === $company->id);
+            $theirLines = $passedBilled->filter(fn (Expense $e) => $e->project->company_id === $company->id)->map(fn (Expense $e) => $e->invoiceItem);
 
-            $months = collect(range(1, 12))->map(function ($m) use ($theirs, $costs) {
-                $invoiced = $theirs->filter(fn (Invoice $i) => $i->issued_on->month === $m)->sum(fn (Invoice $i) => $i->total());
-                $cost = (float) $costs->filter(fn (ExpenseSplit $s) => Carbon::parse($s->expense->date)->month === $m)->sum('amount');
+            $months = collect(range(1, 12))->map(function ($m) use ($theirs, $costs, $theirCharges, $theirLines) {
+                $invoiced = $theirs->filter(fn (Invoice $i) => $i->issued_on->month === $m)->sum(fn (Invoice $i) => $i->total())
+                    + $theirLines->filter(fn ($line) => $line->invoice->issued_on->month === $m)->sum('amount');
+                $cost = (float) $costs->filter(fn (ExpenseSplit $s) => Carbon::parse($s->expense->date)->month === $m)->sum('amount')
+                    + (float) $theirCharges->filter(fn (Expense $e) => Carbon::parse($e->date)->month === $m)->sum('amount');
 
                 return ['month' => $m, 'invoiced' => round($invoiced, 2), 'cost' => round($cost, 2)];
             })->values();
 
-            $invoiced = round($theirs->sum(fn (Invoice $i) => $i->total()), 2);
-            $outstanding = round($theirs->where('status', 'sent')->sum(fn (Invoice $i) => $i->remainingBalance()), 2);
-            $cost = round((float) $costs->sum('amount'), 2);
+            $invoiced = round($theirs->sum(fn (Invoice $i) => $i->total()) + (float) $theirLines->sum('amount'), 2);
+            $outstanding = round($theirs->where('status', 'sent')->sum(fn (Invoice $i) => $i->remainingBalance())
+                + (float) $theirLines->filter(fn ($line) => $line->invoice->status === 'sent')->sum('amount'), 2);
+            $cost = round((float) $costs->sum('amount') + (float) $theirCharges->sum('amount'), 2);
 
             return [
                 'id' => $company->id,
