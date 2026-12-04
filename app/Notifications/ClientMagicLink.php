@@ -31,6 +31,7 @@ class ClientMagicLink extends Notification
         return EmailTemplates::mail($this->firstInvite ? 'client_invite' : 'client_sign_in', [
             'first_name' => EmailTemplates::firstName($notifiable->name ?? null),
             'expiry' => EmailTemplates::duration($this->expiresInMinutes),
+            'hub' => EmailTemplates::hubLink(),
         ], $this->url);
     }
 }

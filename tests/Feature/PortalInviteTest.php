@@ -54,6 +54,21 @@ class PortalInviteTest extends TestCase
         $this->assertAuthenticatedAs($contact->fresh(), 'client');
     }
 
+    // Both emails say where the hub is, so a client signed out later knows
+    // where to go for a new link (an old one only works once).
+    public function test_the_invite_and_sign_in_emails_give_the_hub_address(): void
+    {
+        $contact = Company::create(['name' => 'Alder & Finch Design'])->contacts()->create(['name' => 'Rosa Alder', 'email' => 'rosa@alderfinch.co']);
+        $hub = url('/portal');
+        $address = preg_replace('#^https?://(www\.)?#', '', $hub);
+
+        foreach ([true, false] as $firstInvite) {
+            $lines = implode("\n", (new ClientMagicLink('https://example.test/link', firstInvite: $firstInvite))->toMail($contact)->outroLines);
+            $this->assertStringContainsString("bookmark [{$address}]({$hub})", $lines);
+            $this->assertStringNotContainsString(':hub', $lines);
+        }
+    }
+
     public function test_a_requested_sign_in_link_still_expires_in_20_minutes(): void
     {
         $contact = Company::create(['name' => 'Alder & Finch Design'])->contacts()->create(['name' => 'Rosa Alder', 'email' => 'rosa@alderfinch.co']);

@@ -66,6 +66,16 @@ class EmailTemplates
         return trim(explode(' ', trim((string) $name))[0]) ?: 'there';
     }
 
+    // The client hub's address, for :hub -- a link that reads as the
+    // address itself (madmadmad.studio/portal), so it can be bookmarked
+    // or typed in.
+    public static function hubLink(): string
+    {
+        $url = url('/portal');
+
+        return '['.preg_replace('#^https?://(www\.)?#', '', $url)."]({$url})";
+    }
+
     // "20 minutes", "7 days" -- a link's lifetime, for :expiry.
     public static function duration(int $minutes): string
     {

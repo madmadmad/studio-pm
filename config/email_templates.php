@@ -71,26 +71,26 @@ return [
     'client_invite' => [
         'label' => 'Client hub invitation',
         'audience' => 'Client contacts',
-        'placeholders' => ['first_name', 'studio', 'expiry'],
+        'placeholders' => ['first_name', 'studio', 'expiry', 'hub'],
         'defaults' => [
             'subject' => 'Welcome to your :studio client hub',
             'heading' => 'Hi :first_name,',
             'message' => "You've been invited to the client hub, where you can follow your project's tasks, proposals, and invoices.",
             'button' => 'Sign in',
-            'note' => 'This link expires in :expiry and can only be used once. After that, you can request a new one from the sign-in page.',
+            'note' => "This link expires in :expiry and can only be used once.\n\nTo come back any time, bookmark :hub. If you're signed out, enter your email there and we'll send you a new sign-in link.",
         ],
     ],
 
     'client_sign_in' => [
         'label' => 'Client sign-in link',
         'audience' => 'Client contacts who ask for one',
-        'placeholders' => ['first_name', 'studio', 'expiry'],
+        'placeholders' => ['first_name', 'studio', 'expiry', 'hub'],
         'defaults' => [
             'subject' => 'Your :studio sign-in link',
             'heading' => 'Hi :first_name,',
             'message' => "Here's the sign-in link you requested.",
             'button' => 'Sign in',
-            'note' => "This link expires in :expiry and can only be used once. If you didn't request this, you can ignore this email.",
+            'note' => "This link expires in :expiry and can only be used once. If you didn't request this, you can ignore this email.\n\nTo come back any time, bookmark :hub. If you're signed out, enter your email there and we'll send you a new sign-in link.",
         ],
     ],
 
