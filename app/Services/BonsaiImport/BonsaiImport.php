@@ -428,7 +428,7 @@ class BonsaiImport
     // Catching up: what was imported from rows Bonsai no longer has (each
     // edited or deleted since) -- by its key, with enough to recognize it.
     // Leaves out a record a newer row already points at (an edit noted on
-    // an earlier catch-up).
+    // an earlier catch-up), and lists one edited twice only once.
     /** @return array<string, array{date: string, cents: int, name: string, line: string, record: Model, matched: bool}> */
     private function staleExpenses(array $presentKeys): array
     {
@@ -443,9 +443,12 @@ class BonsaiImport
 
         $stale = [];
         foreach ($known as $key => [$type, $id]) {
+            // A record edited before is known under each row it came from:
+            // it's stale once, not once for each.
             if (isset($present[$key]) || isset($current["{$type}:{$id}"])) {
                 continue;
             }
+            $current["{$type}:{$id}"] = true;
             $class = Relation::getMorphedModel($type) ?? $type;
             $record = class_exists($class) ? $class::find($id) : null;
             if ($record instanceof Expense) {

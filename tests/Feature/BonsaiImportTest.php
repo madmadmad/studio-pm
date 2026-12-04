@@ -391,6 +391,28 @@ class BonsaiImportTest extends TestCase
         $this->assertCount(1, Storage::disk('private')->files('expense-receipts'));
     }
 
+    // An expense edited in Bonsai, caught up, then edited again is known
+    // under both its old rows: matched once, and never also listed as gone.
+    public function test_an_expense_edited_twice_is_not_listed_as_gone(): void
+    {
+        $this->import();
+        $expenses = Expense::count();
+        $dir = base_path('tests/Fixtures/bonsai');
+        $spectrum = '2025-03-05,Spectrum,USD,120.0,0,120.0,0.0,"","","","",""';
+        $runs = [];
+        foreach (['First note', 'Second note'] as $note) {
+            $exp = tempnam(sys_get_temp_dir(), 'expenses-');
+            file_put_contents($exp, str_replace($spectrum, substr($spectrum, 0, -2)."\"{$note}\"", file_get_contents("{$dir}/expenses.csv")));
+            $runs[] = app(BonsaiImport::class)->withCatchUp()->run($exp, "{$dir}/invoices.csv", "{$dir}/items.jsonl", '2025-01-01', true);
+            @unlink($exp);
+        }
+
+        $gone = 'Gone from Bonsai since the last import (still here: delete it if it was deleted)';
+        $this->assertArrayNotHasKey($gone, $runs[1]->review);
+        $this->assertCount(1, $runs[1]->review['Changed in Bonsai since the last import (not imported again: update it here by hand)']);
+        $this->assertSame($expenses, Expense::count());
+    }
+
     // Catching up, a receipt saved since goes onto the expense imported
     // without it: one whose file wasn't downloaded then, or one Bonsai only
     // had a receipt for later (its row edited). No second copy either way.
