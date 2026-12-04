@@ -391,6 +391,59 @@ class BonsaiImportTest extends TestCase
         $this->assertCount(1, Storage::disk('private')->files('expense-receipts'));
     }
 
+    // Catching up, a receipt saved since goes onto the expense imported
+    // without it: one whose file wasn't downloaded then, or one Bonsai only
+    // had a receipt for later (its row edited). No second copy either way.
+    public function test_catching_up_attaches_receipts_to_expenses_already_imported(): void
+    {
+        config(['filesystems.private_disk' => 'private']);
+        Storage::fake('private');
+        $dir = base_path('tests/Fixtures/bonsai');
+        $link = 'https://app.hellobonsai.com/expenses/4/receipt';
+        $args = ['--expenses' => "{$dir}/expenses.csv", '--invoices' => "{$dir}/invoices.csv", '--items' => "{$dir}/items.jsonl"];
+
+        // Imported with no saved receipts: the link stays in the notes.
+        $this->artisan('bonsai:import', [...$args, '--force' => true])->assertSuccessful();
+        $printing = Expense::firstWhere('name', 'GOTPRINT.COM');
+        $this->assertNull($printing->receipt_path);
+        $this->assertStringContainsString("Bonsai receipt: {$link}", $printing->notes);
+        $expenses = Expense::count();
+
+        $this->artisan('bonsai:import', [...$args, '--receipts' => "{$dir}/receipts", '--catch-up' => true])->assertSuccessful();
+        $this->assertNull($printing->fresh()->receipt_path, 'a dry run attaches nothing');
+
+        $this->artisan('bonsai:import', [...$args, '--receipts' => "{$dir}/receipts", '--catch-up' => true, '--force' => true])->assertSuccessful();
+        $printing->refresh();
+        $this->assertSame('gotprint-invoice.pdf', $printing->receipt_filename);
+        Storage::disk('private')->assertExists($printing->receipt_path);
+        $this->assertStringNotContainsString('Bonsai receipt', (string) $printing->notes);
+        $this->assertSame($expenses, Expense::count());
+
+        // Again: it has its receipt now, so nothing more is stored.
+        $this->artisan('bonsai:import', [...$args, '--receipts' => "{$dir}/receipts", '--catch-up' => true, '--force' => true])->assertSuccessful();
+        $this->assertCount(1, Storage::disk('private')->files('expense-receipts'));
+    }
+
+    public function test_catching_up_attaches_a_receipt_added_in_bonsai_since(): void
+    {
+        config(['filesystems.private_disk' => 'private']);
+        Storage::fake('private');
+        $dir = base_path('tests/Fixtures/bonsai');
+        $link = 'https://app.hellobonsai.com/expenses/4/receipt';
+        $before = tempnam(sys_get_temp_dir(), 'expenses-');
+        file_put_contents($before, str_replace("Subcontractors,{$link},true", 'Subcontractors,"",true', file_get_contents("{$dir}/expenses.csv")));
+        $args = ['--invoices' => "{$dir}/invoices.csv", '--items' => "{$dir}/items.jsonl"];
+
+        $this->artisan('bonsai:import', [...$args, '--expenses' => $before, '--force' => true])->assertSuccessful();
+        $printing = Expense::firstWhere('name', 'GOTPRINT.COM');
+        $this->assertNull($printing->receipt_path);
+        $expenses = Expense::count();
+
+        $this->artisan('bonsai:import', [...$args, '--expenses' => "{$dir}/expenses.csv", '--receipts' => "{$dir}/receipts", '--catch-up' => true, '--force' => true])->assertSuccessful();
+        $this->assertSame('gotprint-invoice.pdf', $printing->fresh()->receipt_filename);
+        $this->assertSame($expenses, Expense::count());
+    }
+
     public function test_receipts_can_come_from_a_storage_disk(): void
     {
         config(['filesystems.private_disk' => 'private']);

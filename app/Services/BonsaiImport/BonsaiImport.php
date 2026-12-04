@@ -272,6 +272,7 @@ class BonsaiImport
             $key = $keyFor($r);
             if ($this->records->has($key)) {
                 $this->report->count('Expenses already imported (skipped)');
+                $this->catchUp && $this->receiptLater($this->records->find($key, Expense::class), $r, $line);
 
                 continue;
             }
@@ -317,6 +318,7 @@ class BonsaiImport
             // Catching up, a row the rules let through may be an edit of
             // one imported before rather than a new one.
             if ($this->catchUp && ($old = $this->editedFrom($r, $key, $stale)) !== null) {
+                $this->receiptLater($old['record'], $r, $line);
                 $this->sameExpense($r, $old['record'])
                     ? $this->report->count('Expenses whose project or client was renamed in Bonsai (no change here)')
                     : $this->report->review('Changed in Bonsai since the last import (not imported again: update it here by hand)', "{$line}\n      was: {$old['line']}");
@@ -526,6 +528,21 @@ class BonsaiImport
         $this->records->remember($key, $stale[$best]['record']);
 
         return $stale[$best];
+    }
+
+    // Catching up: a receipt saved since for an expense imported without
+    // one (added in Bonsai later, or not downloaded at the last import) --
+    // attached, in place of the Bonsai link in its notes.
+    private function receiptLater(?Model $record, array $r, string $line): void
+    {
+        if (! $record instanceof Expense || $record->receipt_path || $r['receipt'] === '') {
+            return;
+        }
+        $receipt = $this->receiptFor($r, $line);
+        if ($receipt) {
+            $notes = trim(preg_replace('/^Bonsai receipt: .*$\n?/m', '', (string) $record->notes));
+            $record->update([...$receipt, 'notes' => $notes !== '' ? $notes : null]);
+        }
     }
 
     // The receipt for a Bonsai expense row, as the expense's receipt_path
