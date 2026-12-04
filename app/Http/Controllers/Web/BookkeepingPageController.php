@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\HostingServerController;
+use App\Models\Company;
+use App\Models\HostingServer;
 use App\Models\Transaction;
 use App\Models\Expense;
 use App\Models\Invoice;
@@ -105,6 +108,19 @@ class BookkeepingPageController extends Controller
                 ->map(fn ($date) => $date->year)
                 ->push(now()->year)
                 ->unique()->sortDesc()->values(),
+        ]);
+    }
+
+    // Who each Linode server's cost is for: the ones waiting to be said
+    // first, then by account; servers off the bills for two months are
+    // retired (shown apart).
+    public function hostingServers(): Response
+    {
+        return Inertia::render('Bookkeeping/HostingServers', [
+            'servers' => HostingServer::with('sites')->orderBy('account')->orderBy('label')->get()
+                ->map(fn (HostingServer $s) => HostingServerController::summary($s))->values(),
+            'companies' => Company::orderBy('name')->get(['id', 'name']),
+            'retiredBefore' => now()->subMonths(2)->startOfMonth()->toDateString(),
         ]);
     }
 

@@ -14,6 +14,7 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\GoogleCalendarController;
+use App\Http\Controllers\HostingServerController;
 use App\Http\Controllers\InvoiceCategoryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
@@ -205,6 +206,11 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::patch('account-mappings/expense-categories/{expenseCategory}', [AccountMappingController::class, 'expenseCategory']);
         Route::patch('account-mappings/services/{service}', [AccountMappingController::class, 'service']);
         Route::patch('account-mappings/invoice-categories/{invoiceCategory}', [AccountMappingController::class, 'invoiceCategory']);
+        // Who each Linode server's cost is for (Hosting > Servers).
+        Route::patch('hosting-servers/{hostingServer}', [HostingServerController::class, 'update']);
+        Route::post('hosting-servers/{hostingServer}/sites', [HostingServerController::class, 'storeSite']);
+        Route::patch('hosting-server-sites/{hostingServerSite}', [HostingServerController::class, 'updateSite']);
+        Route::delete('hosting-server-sites/{hostingServerSite}', [HostingServerController::class, 'destroySite']);
         // Entries made by hand, and the chart's accounts.
         Route::post('journal-entries', [JournalEntryController::class, 'store']);
         Route::post('journal-entries/transfer', [JournalEntryController::class, 'transfer']);

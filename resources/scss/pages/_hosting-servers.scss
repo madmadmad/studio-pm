@@ -1,0 +1,16 @@
+// Bookkeeping > Hosting > Servers: a shared server's sites under its row,
+// each a site name, its client, and remove; then the add row.
+.hosting-sites {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+
+    &__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: var(--space-2);
+        align-items: center;
+        max-width: 48rem;
+    }
+}

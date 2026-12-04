@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Fragment, useState } from 'react';
-import { CaretDown, CaretRight, DownloadSimple } from '@phosphor-icons/react';
+import { CaretDown, CaretRight, DownloadSimple, HardDrives } from '@phosphor-icons/react';
 import AppLayout from '../../Layouts/AppLayout';
 import MetricCard from '../../Components/MetricCard';
 import PageHeader from '../../Components/PageHeader';
@@ -27,9 +27,14 @@ export default function Hosting({ report, years }) {
                 title="Hosting profitability"
                 subtitle="Each client's hosting invoices for the year against their share of the hosting bills."
                 actions={(
-                    <a href={`/bookkeeping/hosting.csv?year=${report.year}`} className="btn btn--secondary">
-                        <DownloadSimple /> Download CSV
-                    </a>
+                    <>
+                        <Link href="/bookkeeping/hosting/servers" className="btn btn--secondary">
+                            <HardDrives /> Servers
+                        </Link>
+                        <a href={`/bookkeeping/hosting.csv?year=${report.year}`} className="btn btn--secondary">
+                            <DownloadSimple /> Download CSV
+                        </a>
+                    </>
                 )}
             />
 

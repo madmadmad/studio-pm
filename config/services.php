@@ -45,6 +45,15 @@ return [
 
     // Bank feeds for expenses (App\Services\PlaidClient). `env` is
     // sandbox (free, test banks), development or production.
+    // Linode's API, read-only (Account), for the hosting bills' lines:
+    // one personal access token per account the bills come from.
+    'linode' => [
+        'tokens' => array_filter([
+            'main' => env('LINODE_API_TOKEN'),
+            'andersons' => env('LINODE_ANDERSONS_API_TOKEN'),
+        ]),
+    ],
+
     'plaid' => [
         'client_id' => env('PLAID_CLIENT_ID'),
         'secret' => env('PLAID_SECRET'),
