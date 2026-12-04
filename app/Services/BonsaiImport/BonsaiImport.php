@@ -131,10 +131,12 @@ class BonsaiImport
     // before $from, as decimals by account handle ('checking' =>
     // '200000.00', 'capital_one_card' => ..., 'shareholder_note_payable' =>
     // '200000.00').
-    public function run(string $expensesCsv, string $invoicesCsv, string $itemsJsonl, string $from = BonsaiRules::FROM, bool $commit = false, ?string $bankCsv = null, array $opening = [], array $cardCsvs = []): ImportReport
+    // With no $expensesCsv (catching up only), Bonsai's expenses are left
+    // alone entirely -- none imported, none listed as gone.
+    public function run(?string $expensesCsv, string $invoicesCsv, string $itemsJsonl, string $from = BonsaiRules::FROM, bool $commit = false, ?string $bankCsv = null, array $opening = [], array $cardCsvs = []): ImportReport
     {
         $this->report = new ImportReport;
-        $expenseRows = $this->readCsv($expensesCsv);
+        $expenseRows = $expensesCsv !== null ? $this->readCsv($expensesCsv) : null;
         $invoiceRows = collect($this->readCsv($invoicesCsv))
             ->keyBy(fn (array $row) => (int) Str::afterLast($row['contractor_invoice_link'], '/'))
             ->all();
@@ -161,7 +163,9 @@ class BonsaiImport
             $this->prepare();
             $this->bonsaiFees($invoiceRows);
             $this->companies($invoices, $invoiceRows);
-            $this->importExpenses($expenseRows, $from);
+            if ($expenseRows !== null) {
+                $this->importExpenses($expenseRows, $from);
+            }
             $this->cardCredits($cardRows, $from);
             $this->importInvoices($invoices, $invoiceRows, $from);
             $this->settleUnbilled();

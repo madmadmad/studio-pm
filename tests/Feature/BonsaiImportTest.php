@@ -391,6 +391,43 @@ class BonsaiImportTest extends TestCase
         $this->assertCount(1, Storage::disk('private')->files('expense-receipts'));
     }
 
+    // Once expenses come from the bank feed and the team, a catch-up reads
+    // no expense export: it records Bonsai's invoice payments and leaves
+    // expenses alone (nothing new, nothing listed as gone).
+    public function test_catching_up_without_expenses_records_payments_only(): void
+    {
+        $this->import();
+        $open = Invoice::where('status', 'sent')->sole();
+        $expenses = Expense::count();
+        $dir = base_path('tests/Fixtures/bonsai');
+        [$exp, $csv] = $this->later(
+            fn ($c) => str_replace(
+                'outstanding,50.0,50.0,0.0,0.0,0.0,0.0,1.5,true,"",USD,2026-09-30,2026-10-30,""',
+                'paid,50.0,0,0.0,0.0,51.5,49.75,1.5,true,credit_card,USD,2026-09-30,2026-10-30,2026-12-02 15:00:00 UTC',
+                $c,
+            ),
+            fn ($c) => $c,
+        );
+
+        try {
+            $this->artisan('bonsai:import', ['--invoices' => $csv, '--items' => "{$dir}/items.jsonl", '--force' => true])
+                ->expectsOutputToContain('--expenses needs a readable file')->assertFailed();
+
+            $this->artisan('bonsai:import', ['--invoices' => $csv, '--items' => "{$dir}/items.jsonl", '--catch-up' => true, '--force' => true])
+                ->expectsOutputToContain('invoice payments only')->assertSuccessful();
+            $report = app(BonsaiImport::class)->withCatchUp()->run(null, $csv, "{$dir}/items.jsonl", '2025-01-01', false);
+        } finally {
+            @unlink($exp);
+            @unlink($csv);
+        }
+
+        $this->assertSame('paid', $open->fresh()->status);
+        $this->assertSame(1, $open->payments()->count());
+        $this->assertSame($expenses, Expense::count());
+        $this->assertArrayNotHasKey('Gone from Bonsai since the last import (still here: delete it if it was deleted)', $report->review);
+        $this->assertArrayNotHasKey('Expenses already imported (skipped)', $report->counts);
+    }
+
     // An expense edited in Bonsai, caught up, then edited again is known
     // under both its old rows: matched once, and never also listed as gone.
     public function test_an_expense_edited_twice_is_not_listed_as_gone(): void

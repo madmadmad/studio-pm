@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 class ImportBonsai extends Command
 {
     protected $signature = 'bonsai:import
-        {--expenses= : Bonsai\'s expense CSV export}
+        {--expenses= : Bonsai\'s expense CSV export (left out on a --catch-up: invoice payments only, no expenses)}
         {--invoices= : Bonsai\'s invoice CSV export}
         {--items= : The invoice line items pulled through the Bonsai connector (JSON Lines)}
         {--from='.BonsaiRules::FROM.' : Leave out anything before this date}
@@ -74,7 +74,10 @@ class ImportBonsai extends Command
         }
         $cards = array_map(fn ($card) => $this->file($card), $this->option('card'));
 
-        foreach (['expenses', 'invoices', 'items'] as $option) {
+        // Catching up with no expense export records Bonsai's invoice
+        // payments only: expenses come from the bank feed and the team now.
+        $required = $this->option('catch-up') && ! $this->option('expenses') ? ['invoices', 'items'] : ['expenses', 'invoices', 'items'];
+        foreach ($required as $option) {
             if (! $files[$option] || ! is_readable($files[$option])) {
                 $this->error("--{$option} needs a readable file.");
 
@@ -84,6 +87,9 @@ class ImportBonsai extends Command
 
         $commit = (bool) $this->option('force');
         $this->info($commit ? 'Importing…' : 'Dry run: nothing will be saved.');
+        if (! $files['expenses']) {
+            $this->line('No --expenses: invoice payments only.');
+        }
 
         if ($this->option('bank') && ! $files['bank']) {
             $this->error("Can't read {$this->option('bank')}.");

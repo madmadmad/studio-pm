@@ -81,3 +81,21 @@ On top of a normal import, which adds new invoices and expenses, it:
 - lists an expense gone from Bonsai, to delete here if it was deleted there
 
 Nothing is ever deleted or edited automatically.
+
+### Invoice payments only (since Dec 4, 2026)
+
+Card charges now come from Plaid, and the team enters everything else here,
+so a catch-up leaves out `--expenses`: it records the payments Bonsai takes on
+its remaining open invoices (the fee comes from the invoice export) and
+doesn't touch expenses. Only a fresh `invoices.csv` is needed, plus the last
+`items.jsonl`:
+
+```sh
+php artisan bonsai:import --catch-up --invoices=invoices.csv --items=items.jsonl
+```
+
+Keep exporting Bonsai's expenses and the Capital One CSV each week anyway,
+saved but not imported, as history in case the bank feed fails or Plaid
+limits the account. Falling back to a full catch-up with `--expenses` would
+import every Bonsai expense not already here, including ones entered here by
+hand since, so check its dry run for copies before forcing it.
