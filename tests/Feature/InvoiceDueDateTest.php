@@ -33,15 +33,17 @@ class InvoiceDueDateTest extends TestCase
     {
         $user = User::factory()->create();
         $company = Company::create(['name' => 'Alder & Finch Design']);
+        // After today's issue date, whenever the test runs.
+        $due = now()->addMonth()->toDateString();
 
         $response = $this->actingAs($user)->postJson("/api/companies/{$company->id}/invoices", [
             'payment_terms' => 'custom',
-            'due_on' => '2026-12-01',
+            'due_on' => $due,
             'items' => [['description' => 'Design work', 'amount' => 1000]],
         ]);
 
         $response->assertCreated();
-        $this->assertSame('2026-12-01', Carbon::parse($response->json('due_on'))->toDateString());
+        $this->assertSame($due, Carbon::parse($response->json('due_on'))->toDateString());
     }
 
     public function test_the_due_date_can_be_changed_while_editing_a_draft(): void
