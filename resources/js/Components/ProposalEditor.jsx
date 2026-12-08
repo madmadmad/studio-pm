@@ -31,10 +31,20 @@ function primaryContactIds(company) {
     return (company?.contacts || []).filter((c) => c.is_primary && c.email).map((c) => c.id).slice(0, 1);
 }
 
+// The name of the project a form is for: the one picked, or the new one
+// being named. A new proposal's title follows it until someone types one.
+function projectNameFor(form, companies) {
+    if (!form.project_id) return form.new_project_name;
+    const company = companies.find((c) => String(c.id) === String(form.company_id));
+    const project = (company?.projects || []).find((p) => String(p.id) === String(form.project_id))
+        ?? companies.flatMap((c) => c.projects || []).find((p) => String(p.id) === String(form.project_id));
+    return project?.name ?? '';
+}
+
 function emptyForm(proposal, presetCompanyId, presetProjectId, companies = [], defaultDisclaimer = '') {
     if (!proposal) {
         const presetCompany = presetCompanyId ? companies.find((c) => String(c.id) === String(presetCompanyId)) : null;
-        return {
+        const form = {
             company_id: presetCompanyId ? String(presetCompanyId) : '',
             contact_ids: primaryContactIds(presetCompany),
             project_id: presetProjectId ? String(presetProjectId) : '',
@@ -47,6 +57,7 @@ function emptyForm(proposal, presetCompanyId, presetProjectId, companies = [], d
             show_about: true,
             items: [],
         };
+        return { ...form, title: projectNameFor(form, companies) };
     }
     return {
         company_id: String(proposal.company_id),
@@ -163,7 +174,14 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
     // New proposals start with the studio's default disclaimer (shared by
     // the server from config/proposals.php).
     const defaultDisclaimer = usePage().props.proposalDefaults?.disclaimer ?? '';
-    const [form, setForm] = useState(() => emptyForm(proposal, presetCompanyId, presetProjectId, companies, defaultDisclaimer));
+    const [form, setFormState] = useState(() => emptyForm(proposal, presetCompanyId, presetProjectId, companies, defaultDisclaimer));
+    // A new proposal's title is the project's name until it's typed over
+    // (emptying it goes back to following the project). An existing
+    // proposal keeps its own.
+    const [titleTyped, setTitleTyped] = useState(isEditing);
+    function setForm(next) {
+        setFormState(titleTyped ? next : { ...next, title: projectNameFor(next, companies) });
+    }
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
@@ -437,7 +455,10 @@ export default function ProposalEditor({ proposal, companies, services, presetCo
                 <input
                     placeholder="Proposal title"
                     value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    onChange={(e) => {
+                        setTitleTyped(isEditing || e.target.value !== '');
+                        setFormState({ ...form, title: e.target.value });
+                    }}
                     className="input proposal-form__field"
                 />
                 <RichTextEditor value={form.body} onChange={(body) => setForm({ ...form, body })} />
