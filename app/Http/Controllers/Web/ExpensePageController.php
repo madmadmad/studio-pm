@@ -39,6 +39,7 @@ class ExpensePageController extends Controller
             'lastSplits' => Expense::has('splits')->with('splits:id,expense_id,company_id,amount')->latest('date')->latest('id')->limit(12)->get()
                 ->map(fn (Expense $e) => $e->only('id', 'name', 'amount', 'splits')),
             'categories' => ExpenseCategory::orderBy('name')->get(),
+            'vendors' => \App\Models\Vendor::orderBy('name')->get(['id', 'name', 'is_1099']),
             'taxes' => Tax::orderBy('name')->get(),
             // With the client's name: several clients have a project of the
             // same name (Digital Advertising), so the picker says whose.

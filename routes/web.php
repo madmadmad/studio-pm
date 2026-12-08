@@ -17,7 +17,9 @@ use App\Http\Controllers\Web\BookkeepingPageController;
 use App\Http\Controllers\Web\ChatPageController;
 use App\Http\Controllers\Web\ClientPageController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\VendorController;
 use App\Http\Controllers\Web\ExpensePageController;
+use App\Http\Controllers\Web\VendorPageController;
 use App\Http\Controllers\Web\InvoicePageController;
 use App\Http\Controllers\Web\LedgerPageController;
 use App\Http\Controllers\Web\LedgerReportPageController;
@@ -192,6 +194,11 @@ Route::middleware(['auth', 'accountant.restrict', 'two-factor.required'])->group
     });
 
     Route::middleware('permission:expenses')->get('/expenses', [ExpensePageController::class, 'index'])->name('expenses.index');
+    Route::middleware('permission:expenses')->group(function () {
+        Route::get('/expenses/vendors', [VendorPageController::class, 'index'])->name('vendors.index');
+        Route::get('/expenses/vendors/1099.csv', [VendorPageController::class, 'csv'])->name('vendors.csv');
+        Route::get('/expenses/vendors/{vendor}/w9', [VendorController::class, 'showW9'])->name('vendors.w9');
+    });
 
     Route::middleware('permission:services')->get('/services', [ServicePageController::class, 'index'])->name('services.index');
 

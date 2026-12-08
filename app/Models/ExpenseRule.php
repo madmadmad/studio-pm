@@ -6,12 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // What to do with a bank charge whose name contains `match` (any case):
-// rename it, set its category and project, make it billable -- or dismiss
+// rename it, set its category, project and vendor, make it billable -- or dismiss
 // it, so it's never imported. The longest match wins, so "Google
 // Workspace" beats "Google".
 class ExpenseRule extends Model
 {
-    protected $fillable = ['match', 'name', 'category_id', 'project_id', 'is_billable', 'dismiss'];
+    protected $fillable = ['match', 'name', 'category_id', 'project_id', 'vendor_id', 'is_billable', 'dismiss'];
 
     protected $casts = [
         'is_billable' => 'boolean',
@@ -55,6 +55,9 @@ class ExpenseRule extends Model
         }
         if ($this->project_id) {
             $expense->project_id = $this->project_id;
+        }
+        if ($this->vendor_id) {
+            $expense->vendor_id = $this->vendor_id;
         }
         $expense->is_billable = $this->is_billable && $expense->project_id;
 

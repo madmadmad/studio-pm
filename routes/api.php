@@ -13,6 +13,7 @@ use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseRuleController;
+use App\Http\Controllers\VendorController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\HostingServerController;
@@ -237,6 +238,9 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::apiResource('expense-categories', ExpenseCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('taxes', TaxController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::apiResource('expense-rules', ExpenseRuleController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::apiResource('vendors', VendorController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('vendors/{vendor}/w9', [VendorController::class, 'storeW9']);
+        Route::delete('vendors/{vendor}/w9', [VendorController::class, 'destroyW9']);
         Route::apiResource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])->name('expenses.receipt');
         Route::post('expenses/{expense}/attach-to-invoice', [ExpenseController::class, 'attachToInvoice']);

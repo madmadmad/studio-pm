@@ -10,11 +10,11 @@ import { api } from '../lib/api';
 // already in that nobody has given a category yet.
 
 export function emptyRule(match = '') {
-    return { match, name: '', category_id: '', project_id: '', is_billable: false, dismiss: false };
+    return { match, name: '', category_id: '', project_id: '', vendor_id: '', is_billable: false, dismiss: false };
 }
 
 // What a rule does, in a line.
-function summary(rule, categories, projects) {
+function summary(rule, categories, projects, vendors = []) {
     if (rule.dismiss) return 'Dismissed (never imported)';
     const parts = [];
     if (rule.name) parts.push(`renamed “${rule.name}”`);
@@ -22,6 +22,8 @@ function summary(rule, categories, projects) {
     if (category) parts.push(category.name);
     const project = projects.find((p) => p.id === rule.project_id);
     if (project) parts.push(project.client ? `${project.name} (${project.client})` : project.name);
+    const vendor = vendors.find((v) => v.id === rule.vendor_id);
+    if (vendor) parts.push(`vendor ${vendor.name}`);
     if (rule.is_billable) parts.push('billable');
     return parts.join(' · ') || 'Does nothing yet';
 }
@@ -34,13 +36,14 @@ export function saveRule(rule) {
         name: rule.name || null,
         category_id: rule.category_id || null,
         project_id: rule.project_id || null,
+        vendor_id: rule.vendor_id || null,
         is_billable: !!rule.is_billable && !!rule.project_id,
         dismiss: !!rule.dismiss,
     };
     return rule.id ? api.put(`/api/expense-rules/${rule.id}`, payload) : api.post('/api/expense-rules', payload);
 }
 
-export function RuleFields({ rule, onChange, categories, projects }) {
+export function RuleFields({ rule, onChange, categories, projects, vendors = [] }) {
     return (
         <div className="form-grid">
             <input
@@ -63,6 +66,10 @@ export function RuleFields({ rule, onChange, categories, projects }) {
                         <option value="">No project</option>
                         {projects.map((p) => <option key={p.id} value={p.id}>{p.client ? `${p.name} (${p.client})` : p.name}</option>)}
                     </select>
+                    <select aria-label="Vendor" value={rule.vendor_id ?? ''} onChange={(e) => onChange({ ...rule, vendor_id: e.target.value ? Number(e.target.value) : '' })} className="input form-grid__full">
+                        <option value="">No vendor</option>
+                        {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </select>
                     <Toggle checked={rule.is_billable} disabled={!rule.project_id} onChange={(is_billable) => onChange({ ...rule, is_billable })} label="Billable to the project" className="form-grid__full" />
                 </>
             )}
@@ -72,7 +79,7 @@ export function RuleFields({ rule, onChange, categories, projects }) {
 
 // The drawer's list and form. `onApplied` runs after a save sorted some
 // charges already in (the list behind it reloads).
-export default function ExpenseRules({ categories, projects, onApplied }) {
+export default function ExpenseRules({ categories, projects, vendors = [], onApplied }) {
     const [rules, setRules] = useState(null);
     const [form, setForm] = useState(emptyRule());
     const [saving, setSaving] = useState(false);
@@ -123,10 +130,10 @@ export default function ExpenseRules({ categories, projects, onApplied }) {
                         <div key={rule.id} className="expenses__manager-item">
                             <span>
                                 <strong>{rule.match}</strong>
-                                <span className="expenses__rule-summary"> &rarr; {summary(rule, categories, projects)}</span>
+                                <span className="expenses__rule-summary"> &rarr; {summary(rule, categories, projects, vendors)}</span>
                             </span>
                             <span className="expenses__rule-actions">
-                                <button type="button" onClick={() => { setForm({ ...emptyRule(), ...rule, name: rule.name ?? '', category_id: rule.category_id ?? '', project_id: rule.project_id ?? '' }); setMessage(''); }} title="Edit" aria-label={`Edit the rule for ${rule.match}`} className="icon-btn">
+                                <button type="button" onClick={() => { setForm({ ...emptyRule(), ...rule, name: rule.name ?? '', category_id: rule.category_id ?? '', project_id: rule.project_id ?? '', vendor_id: rule.vendor_id ?? '' }); setMessage(''); }} title="Edit" aria-label={`Edit the rule for ${rule.match}`} className="icon-btn">
                                     <PencilSimple />
                                 </button>
                                 <button type="button" onClick={() => remove(rule)} title="Delete" aria-label={`Delete the rule for ${rule.match}`} className="icon-btn icon-btn--danger">
@@ -141,7 +148,7 @@ export default function ExpenseRules({ categories, projects, onApplied }) {
                 <h3 className="expenses__manager-title">{form.id ? `Edit the rule for “${form.match}”` : 'New rule'}</h3>
                 {error && <div className="form-message form-message--error form-message--spaced">{error}</div>}
                 {message && <div className="form-message form-message--success form-message--spaced">{message}</div>}
-                <RuleFields rule={form} onChange={setForm} categories={categories} projects={projects} />
+                <RuleFields rule={form} onChange={setForm} categories={categories} projects={projects} vendors={vendors} />
                 <div className="form-actions form-actions--spaced">
                     {form.id && <Button type="button" variant="secondary" onClick={() => setForm(emptyRule())}>Cancel</Button>}
                     <Button type="submit" variant="confirm" disabled={saving || !form.match.trim()}>{form.id ? 'Save rule' : 'Add rule'}</Button>

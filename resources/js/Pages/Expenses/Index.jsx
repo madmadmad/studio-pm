@@ -36,6 +36,7 @@ function emptyForm(paidFrom = '') {
         currency: 'USD',
         category_id: '',
         project_id: '',
+        vendor_id: '',
         is_billable: false,
         markup_percent: '0',
         tax_id: '',
@@ -220,6 +221,7 @@ function ReceiptPanel({ expense, file, onPick, onClear }) {
 // A split row's client: a company id, '' while unchosen, or NOT_BILLED
 // for the share no client pays for (a saved row's null company_id).
 const NOT_BILLED = 'not-billed';
+const NEW_VENDOR = '__new_vendor__';
 let splitKey = 0;
 const splitRow = (companyId = '', amount = '') => ({
     key: `split-${++splitKey}`,
@@ -378,10 +380,12 @@ const SPEND_SERIES = {
     ariaLabel: 'Expenses by month',
 };
 
-export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarlier, metrics, spend, hasExpenses, categories: categoriesProp, taxes: taxesProp, projects, draftInvoices, companies = [], lastSplits = [], paymentAccounts = [], defaultPaymentAccountId = '' }) {
+export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarlier, metrics, spend, hasExpenses, categories: categoriesProp, taxes: taxesProp, projects, vendors: vendorsProp = [], draftInvoices, companies = [], lastSplits = [], paymentAccounts = [], defaultPaymentAccountId = '' }) {
     const [expenses, setExpenses] = useState(expensesProp);
     const [categories, setCategories] = useState(categoriesProp);
     const [taxes, setTaxes] = useState(taxesProp);
+    const [vendors, setVendors] = useState(vendorsProp);
+    useEffect(() => setVendors(vendorsProp), [vendorsProp]);
     const [search, setSearch] = useState(filters.q ?? '');
     const [loading, setLoading] = useState(false);
     const categoryFilter = filters.category;
@@ -458,6 +462,20 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
         }
     }
 
+    // A vendor added from the form: named (the expense's name to start),
+    // added to the list, and picked.
+    async function addVendor() {
+        const name = window.prompt('New vendor’s name', form.name);
+        if (!name?.trim()) return;
+        try {
+            const { vendor } = await api.post('/api/vendors', { name: name.trim() });
+            setVendors((current) => [...current, vendor].sort((a, b) => a.name.localeCompare(b.name)));
+            setForm((current) => ({ ...current, vendor_id: vendor.id }));
+        } catch (err) {
+            setError(err.message || 'Could not add the vendor.');
+        }
+    }
+
     function startCreate() {
         setAlways(null);
         setEditing(null);
@@ -479,6 +497,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
             currency: expense.currency,
             category_id: expense.category_id ?? '',
             project_id: expense.project_id ?? '',
+            vendor_id: expense.vendor_id ?? '',
             is_billable: expense.is_billable,
             markup_percent: expense.markup_percent,
             tax_id: expense.tax_id ?? '',
@@ -519,6 +538,8 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
             const amount = Math.abs(parseFloat(fields.amount)) * (isRefund ? -1 : 1);
             const payload = { ...fields, amount, is_billable: isRefund || split !== null ? false : fields.is_billable };
             const fd = toFormData(payload, receiptFile);
+            // Sent even when empty, so taking a vendor off sticks.
+            fd.set('vendor_id', form.vendor_id || '');
             // Sent when split, and to clear one that was.
             if (split !== null || editing?.splits?.length) {
                 fd.append('splits', JSON.stringify((split || []).map((r) => ({ company_id: r.company_id === NOT_BILLED ? null : Number(r.company_id), amount: parseFloat(r.amount) }))));
@@ -535,6 +556,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                         name: form.name !== editing.name ? form.name : '',
                         category_id: form.category_id,
                         project_id: form.project_id,
+                        vendor_id: form.vendor_id,
                         is_billable: form.is_billable && split === null,
                     });
                 }
@@ -597,6 +619,9 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                 title="Expenses"
                 actions={!readOnly && (
                     <>
+                        <Button variant="secondary" onClick={() => router.visit('/expenses/vendors')}>
+                            Vendors
+                        </Button>
                         <Button variant="secondary" onClick={() => setManagingRules(true)}>
                             Rules
                         </Button>
@@ -658,7 +683,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
             {managingRules && (
                 <Drawer onClose={() => setManagingRules(false)}>
                     <h2 className="drawer__title">Rules for bank charges</h2>
-                    <ExpenseRules categories={categories} projects={projects} onApplied={reloadList} />
+                    <ExpenseRules categories={categories} projects={projects} vendors={vendors} onApplied={reloadList} />
                 </Drawer>
             )}
 
@@ -704,6 +729,18 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                                     {paymentAccounts
                                         .filter((a) => a.system_key !== 'payroll_clearing' || a.id === editing?.paid_from_account_id)
                                         .map((a) => <option key={a.id} value={a.id}>Paid from {a.name}</option>)}
+                                </select>
+
+                                {/* Who was paid: for the 1099 list (Expenses → Vendors). */}
+                                <select
+                                    aria-label="Vendor"
+                                    value={form.vendor_id}
+                                    onChange={(e) => (e.target.value === NEW_VENDOR ? addVendor() : setForm({ ...form, vendor_id: e.target.value }))}
+                                    className="input form-grid__full"
+                                >
+                                    <option value="">No vendor</option>
+                                    {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.is_1099 ? ' (1099)' : ''}</option>)}
+                                    <option value={NEW_VENDOR}>+ New vendor&hellip;</option>
                                 </select>
 
                                 <select value={form.project_id} onChange={(e) => setForm({ ...form, project_id: e.target.value })} className="input form-grid__full">

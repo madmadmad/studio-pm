@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 class Expense extends Model
 {
     protected $fillable = [
-        'name', 'amount', 'currency', 'category_id', 'project_id',
+        'name', 'amount', 'currency', 'category_id', 'project_id', 'vendor_id',
         'is_billable', 'markup_percent', 'tax_id', 'date',
         'is_recurring', 'recurrence_interval', 'receipt_path', 'receipt_filename',
         'source_label', 'plaid_transaction_id', 'billing_status',
@@ -33,6 +33,12 @@ class Expense extends Model
     // able to produce a billable expense with no project to bill it against.
     protected static function booted(): void
     {
+        // From a vendor on the list with its name, unless one was given
+        // (a bank charge, a statement line, one typed in).
+        static::creating(function (Expense $expense) {
+            $expense->vendor_id ??= Vendor::forName($expense->name)?->id;
+        });
+
         static::saving(function (Expense $expense) {
             if ($expense->is_billable && ! $expense->project_id) {
                 throw ValidationException::withMessages([
@@ -53,6 +59,11 @@ class Expense extends Model
     public function paidFrom(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'paid_from_account_id');
+    }
+
+    public function vendor(): BelongsTo
+    {
+        return $this->belongsTo(Vendor::class);
     }
 
     public function category(): BelongsTo

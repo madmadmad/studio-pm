@@ -44,6 +44,7 @@ class ExpenseRuleController extends Controller
             'name' => ['nullable', 'string', 'max:255'],
             'category_id' => ['nullable', 'exists:expense_categories,id'],
             'project_id' => ['nullable', 'exists:projects,id'],
+            'vendor_id' => ['nullable', 'exists:vendors,id'],
             'is_billable' => ['boolean'],
             'dismiss' => ['boolean'],
         ]);

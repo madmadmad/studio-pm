@@ -197,6 +197,7 @@ class ExpenseController extends Controller
             'currency' => ['nullable', 'string', 'size:3'],
             'category_id' => ['nullable', 'exists:expense_categories,id'],
             'project_id' => ['nullable', 'exists:projects,id'],
+            'vendor_id' => ['nullable', 'exists:vendors,id'],
             'is_billable' => ['boolean'],
             'markup_percent' => ['nullable', 'numeric', 'min:0'],
             'tax_id' => ['nullable', 'exists:taxes,id'],

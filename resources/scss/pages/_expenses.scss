@@ -176,3 +176,26 @@
         border-radius: var(--radius-base);
     }
 }
+
+// Expenses → Vendors: a vendor's W-9, in its drawer.
+.vendors {
+    &__w9 {
+        margin-top: var(--space-4);
+    }
+
+    &__w9-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        margin-bottom: var(--space-2);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-sm);
+    }
+
+    &__w9-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+    }
+}
