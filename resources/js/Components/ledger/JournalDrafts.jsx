@@ -8,7 +8,7 @@ const money = (cents) => (cents ? formatCurrency(cents / 100) : '');
 
 // Journal entries drafted through the studio connector (Claude, working
 // with someone on the team), above the journal until someone decides. A
-// super admin or the accountant posts one -- it goes into the books as
+// super admin or the accountant (never whoever drafted it) posts one -- it goes into the books as
 // written, under their name -- or discards it. Decided ones stay listed a
 // while, linked to what they became.
 export default function JournalDrafts({ drafts, canDecide, onDecided }) {
@@ -47,7 +47,7 @@ export default function JournalDrafts({ drafts, canDecide, onDecided }) {
                                 {draft.statement_line && <> &middot; settles &ldquo;{draft.statement_line.description}&rdquo; ({formatCurrency(Math.abs(draft.statement_line.cents) / 100)}) on the {formatDate(draft.statement_line.statement_date)} statement</>}
                             </div>
                         </div>
-                        {canDecide && (
+                        {canDecide && draft.can_decide && (
                             <div className="journal-drafts__actions">
                                 <Button variant="secondary" disabled={busy === draft.id} onClick={() => decide(draft, 'discard')}>Discard</Button>
                                 <Button variant="confirm" disabled={busy === draft.id} onClick={() => decide(draft, 'post')}>Post</Button>
@@ -75,7 +75,7 @@ export default function JournalDrafts({ drafts, canDecide, onDecided }) {
                             ))}
                         </tbody>
                     </table>
-                    {!canDecide && <p className="form-hint">A super admin or the accountant posts or discards it.</p>}
+                    {!(canDecide && draft.can_decide) && <p className="form-hint">{canDecide ? 'You drafted this, so someone else (Bill or the accountant) posts or discards it.' : 'A super admin or the accountant posts or discards it.'}</p>}
                 </div>
             ))}
             {decided.length > 0 && (

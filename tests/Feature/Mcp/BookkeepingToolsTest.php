@@ -169,6 +169,16 @@ class BookkeepingToolsTest extends McpTestCase
             ->assertStructuredContent(fn (AssertableJson $json) => $json->where('count', 1)->where('lines.0.memo', 'Payroll: AMERICAN FUNDS (Bonsai pay run of Nov 30) (drafted by Liz)')->etc());
     }
 
+    // A super admin can't approve their own draft: someone else reviews it.
+    public function test_whoever_drafted_it_cant_post_it(): void
+    {
+        $draft = JournalEntryDraft::create(['entry_date' => '2026-12-02', 'memo' => 'Mine', 'lines' => [], 'created_by' => $this->admin->id]);
+
+        $this->actingAs($this->admin, 'web')->postJson("/api/journal-drafts/{$draft->id}/post")->assertForbidden();
+        $this->actingAs($this->admin, 'web')->get('/bookkeeping/journal')
+            ->assertInertia(fn ($page) => $page->where('drafts.0.can_decide', false));
+    }
+
     public function test_the_journal_page_shows_drafts(): void
     {
         JournalEntryDraft::create(['entry_date' => '2026-12-02', 'memo' => 'Waiting', 'lines' => [], 'created_by' => $this->liz->id]);

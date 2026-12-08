@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('draft_journal_entry')]
 #[Title('Draft a journal entry')]
-#[Description('Saves a correcting journal entry as a DRAFT. Nothing is posted: it waits at the top of Bookkeeping > Journal until Bill (a super admin) or the accountant posts or discards it. Use it for what an expense can\'t express: a payroll debit settling Payroll Clearing, moving an amount between accounts, a reclassification. Give the date, a memo, a plain-language reason for the reviewer (what happened and why this entry fixes it), and the lines (account IDs from list_bookkeeping_setup\'s chart_of_accounts, each a debit or a credit in dollars; debits must equal credits). If it settles an unmatched statement line, give reconciliation_id and statement_row: it\'s matched when posted. Needs the Bookkeeping permission.')]
+#[Description('Saves a correcting journal entry as a DRAFT. Nothing is posted: it waits at the top of Bookkeeping > Journal until a super admin or the accountant — never the person who drafted it — posts or discards it. Use it for what an expense can\'t express: a payroll debit settling Payroll Clearing, moving an amount between accounts, a reclassification. Give the date, a memo, a plain-language reason for the reviewer (what happened and why this entry fixes it), and the lines (account IDs from list_bookkeeping_setup\'s chart_of_accounts, each a debit or a credit in dollars; debits must equal credits). If it settles an unmatched statement line, give reconciliation_id and statement_row: it\'s matched when posted. Needs the Bookkeeping permission.')]
 class DraftJournalEntryTool extends StudioTool
 {
     protected ?string $permission = 'bookkeeping';

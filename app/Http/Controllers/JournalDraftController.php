@@ -14,14 +14,14 @@ class JournalDraftController extends Controller
 
     public function post(Request $request, JournalEntryDraft $journalEntryDraft)
     {
-        abort_unless(JournalEntryDraft::canDecide($request->user()), 403, 'Only a super admin or the accountant can post a draft.');
+        abort_unless(JournalEntryDraft::canDecide($request->user(), $journalEntryDraft), 403, 'A super admin or the accountant posts a draft, and not the person who drafted it.');
 
         return $this->drafts->post($journalEntryDraft, $request->user())->load('entry', 'creator', 'decider')->summary();
     }
 
     public function discard(Request $request, JournalEntryDraft $journalEntryDraft)
     {
-        abort_unless(JournalEntryDraft::canDecide($request->user()), 403, 'Only a super admin or the accountant can discard a draft.');
+        abort_unless(JournalEntryDraft::canDecide($request->user(), $journalEntryDraft), 403, 'A super admin or the accountant discards a draft, and not the person who drafted it.');
 
         return $this->drafts->discard($journalEntryDraft, $request->user())->load('creator', 'decider')->summary();
     }

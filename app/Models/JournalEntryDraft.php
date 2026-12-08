@@ -42,10 +42,13 @@ class JournalEntryDraft extends Model
         return $this->status === 'pending';
     }
 
-    // Who may post or discard one: a super admin, or the accountant.
-    public static function canDecide(User $user): bool
+    // Who may post or discard drafts: a super admin, or the accountant --
+    // and, for a particular draft, never the person who drafted it, so
+    // every correction gets a second pair of eyes.
+    public static function canDecide(User $user, ?self $draft = null): bool
     {
-        return $user->isSuperAdmin() || $user->isAccountant();
+        return ($user->isSuperAdmin() || $user->isAccountant())
+            && ($draft === null || $draft->created_by !== $user->id);
     }
 
     public function summary(): array
@@ -60,6 +63,7 @@ class JournalEntryDraft extends Model
             'reason' => $this->reason,
             'status' => $this->status,
             'created_by' => $this->creator?->name,
+            'created_by_id' => $this->created_by,
             'created_at' => $this->created_at?->toIso8601String(),
             'decided_by' => $this->decider?->name,
             'entry_number' => $this->entry?->entry_number,

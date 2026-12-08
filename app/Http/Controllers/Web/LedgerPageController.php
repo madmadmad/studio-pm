@@ -44,7 +44,7 @@ class LedgerPageController extends Controller
             // Drafted through the studio connector: waiting ones first, then the last few decided.
             'drafts' => \App\Models\JournalEntryDraft::with(['creator', 'decider', 'entry', 'reconciliation'])
                 ->orderByRaw("status = 'pending' desc")->latest('id')->limit(20)->get()
-                ->map->summary(),
+                ->map(fn ($draft) => [...$draft->summary(), 'can_decide' => \App\Models\JournalEntryDraft::canDecide($request->user(), $draft)]),
             'canDecideDrafts' => \App\Models\JournalEntryDraft::canDecide($request->user()),
             'periods' => $canLock ? AccountingPeriod::with('locker:id,name')->orderByDesc('starts_on')->get() : [],
         ]);
