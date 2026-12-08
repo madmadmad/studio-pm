@@ -24,6 +24,10 @@ class RestrictAccountant
         ['GET', 'invoices/{invoice}'],
         ['GET', 'invoices/{invoice}/pdf'],
         ['GET', 'expenses'],
+        // Vendors and the 1099 list, with each vendor's W-9.
+        ['GET', 'expenses/vendors'],
+        ['GET', 'expenses/vendors/1099.csv'],
+        ['GET', 'expenses/vendors/{vendor}/w9'],
         ['GET', 'alerts'],
         ['POST', 'logout'],
 
@@ -35,6 +39,9 @@ class RestrictAccountant
         ['GET', 'api/transactions'],
         ['POST', 'api/journal-entries'],
         ['POST', 'api/journal-entries/{journalEntry}/reverse'],
+        // Journal entries drafted through the studio connector, to post or discard.
+        ['POST', 'api/journal-drafts/{journalEntryDraft}/post'],
+        ['POST', 'api/journal-drafts/{journalEntryDraft}/discard'],
         ['POST', 'api/notifications/read-all'],
         ['POST', 'api/notifications/{notification}/read'],
         ['PATCH', 'api/profile/appearance'],

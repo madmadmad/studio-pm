@@ -32,6 +32,12 @@ class JournalLine extends Model
         });
     }
 
+    // The bank statement it cleared on, if any.
+    public function reconciliation(): BelongsTo
+    {
+        return $this->belongsTo(BankReconciliation::class, 'bank_reconciliation_id');
+    }
+
     public function entry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'journal_entry_id');

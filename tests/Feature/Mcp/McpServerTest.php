@@ -43,6 +43,20 @@ class McpServerTest extends McpTestCase
         $this->assertTrue($names->every(fn ($name) => ! preg_match('/send|accept|email|delete|destroy|remove/', $name)));
     }
 
+    // The books' tools only for those with the Expenses / Bookkeeping
+    // permissions; still nothing that sends or deletes.
+    public function test_bookkeeping_tools_are_offered_with_the_permissions(): void
+    {
+        Passport::actingAs($this->admin, ['mcp:use'], 'api');
+
+        $names = collect($this->listTools()->assertOk()->json('result.tools'))->pluck('name');
+
+        foreach (['list_bookkeeping_setup', 'list_expenses', 'update_expense', 'save_vendor', 'save_expense_rule', 'get_1099_report', 'get_account_activity', 'get_reconciliation', 'add_statement_line', 'link_statement_lines', 'draft_journal_entry'] as $tool) {
+            $this->assertContains($tool, $names->all());
+        }
+        $this->assertTrue($names->every(fn ($name) => ! preg_match('/send|accept|email|delete|destroy|remove|post/', $name)));
+    }
+
     public function test_the_accountant_is_refused(): void
     {
         Passport::actingAs(User::factory()->create(['role' => User::ROLE_ACCOUNTANT]), ['mcp:use'], 'api');

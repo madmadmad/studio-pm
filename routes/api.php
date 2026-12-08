@@ -20,6 +20,7 @@ use App\Http\Controllers\HostingServerController;
 use App\Http\Controllers\InvoiceCategoryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
+use App\Http\Controllers\JournalDraftController;
 use App\Http\Controllers\JournalEntryController;
 use App\Http\Controllers\MessageAttachmentController;
 use App\Http\Controllers\MessageController;
@@ -221,6 +222,8 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('journal-entries/payroll/read', [JournalEntryController::class, 'readPayrollReport']);
         Route::get('payroll-runs/{payrollRun}/report', [JournalEntryController::class, 'payrollReport'])->name('payroll-runs.report');
         Route::post('journal-entries/{journalEntry}/reverse', [JournalEntryController::class, 'reverse']);
+        Route::post('journal-drafts/{journalEntryDraft}/post', [JournalDraftController::class, 'post']);
+        Route::post('journal-drafts/{journalEntryDraft}/discard', [JournalDraftController::class, 'discard']);
         // Reconciling bank and card statements.
         Route::post('reconciliations/preview', [ReconciliationController::class, 'preview']);
         Route::post('reconciliations', [ReconciliationController::class, 'store']);

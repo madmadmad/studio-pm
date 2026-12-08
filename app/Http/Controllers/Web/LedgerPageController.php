@@ -41,6 +41,11 @@ class LedgerPageController extends Controller
             'companies' => Company::orderBy('name')->get(['id', 'name']),
             'clearingCents' => Account::forKey('stripe_clearing')->netDebitCents(),
             'canLock' => $canLock,
+            // Drafted through the studio connector: waiting ones first, then the last few decided.
+            'drafts' => \App\Models\JournalEntryDraft::with(['creator', 'decider', 'entry', 'reconciliation'])
+                ->orderByRaw("status = 'pending' desc")->latest('id')->limit(20)->get()
+                ->map->summary(),
+            'canDecideDrafts' => \App\Models\JournalEntryDraft::canDecide($request->user()),
             'periods' => $canLock ? AccountingPeriod::with('locker:id,name')->orderByDesc('starts_on')->get() : [],
         ]);
     }

@@ -414,6 +414,54 @@ class Reconciler
         $r->update(['statement_rows' => $rows]);
     }
 
+    // Statement rows matched by hand to entries already in the books, when
+    // the amounts only meet as a group: one deposit for several payments,
+    // several checks for one payment. The rows and the lines must add up to
+    // the same amount; the lines are ticked.
+    public function linkRows(BankReconciliation $r, array $rowIndexes, array $lineIds): void
+    {
+        $this->assertOpen($r);
+        $rows = $r->statement_rows ?? [];
+        $rowIndexes = array_values(array_unique(array_map('intval', $rowIndexes)));
+        $lineIds = array_values(array_unique(array_map('intval', $lineIds)));
+        if ($rowIndexes === [] || $lineIds === []) {
+            throw new LedgerException('Give at least one statement line and one entry line.');
+        }
+        foreach ($rowIndexes as $i) {
+            if (! isset($rows[$i])) {
+                throw new LedgerException('That statement line isn’t on this reconciliation.');
+            }
+            if ($rows[$i]['line_id']) {
+                throw new LedgerException("The statement line “{$rows[$i]['description']}” is already matched.");
+            }
+        }
+        $taken = collect($rows)->flatMap(fn (array $row) => $row['line_ids'] ?? [$row['line_id']])->filter()->all();
+        $candidates = $this->candidates($r)->keyBy('id');
+        $lines = collect($lineIds)->map(fn (int $id) => $candidates->get($id) ?? throw new LedgerException("Line #{$id} isn’t on this statement’s account and dates, or is on another statement."));
+        if ($lines->contains(fn (JournalLine $line) => in_array($line->id, $taken, true))) {
+            throw new LedgerException('One of those lines is already matched to another statement line.');
+        }
+        $rowCents = collect($rowIndexes)->sum(fn (int $i) => $rows[$i]['cents']);
+        $lineCents = $lines->sum(fn (JournalLine $line) => $line->debit_cents - $line->credit_cents);
+        if ($rowCents !== $lineCents) {
+            throw new LedgerException(sprintf('The statement lines come to $%s but the entries come to $%s.', number_format($rowCents / 100, 2), number_format($lineCents / 100, 2)));
+        }
+
+        DB::transaction(function () use ($r, $rows, $rowIndexes, $lines, $lineIds) {
+            foreach ($lines as $line) {
+                $line->update(['bank_reconciliation_id' => $r->id]);
+                $this->markChecked($r, $line, false);
+            }
+            foreach ($rowIndexes as $i) {
+                $rows[$i]['line_id'] = $lineIds[0];
+                if (count($lineIds) > 1) {
+                    $rows[$i]['line_ids'] = $lineIds;
+                }
+            }
+            $r->update(['statement_rows' => $rows]);
+        });
+    }
+
     public function finish(BankReconciliation $r, User $by): void
     {
         $this->assertOpen($r);

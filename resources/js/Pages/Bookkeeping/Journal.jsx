@@ -8,6 +8,7 @@ import EmptyState from '../../Components/EmptyState';
 import PageHeader from '../../Components/PageHeader';
 import TabBar from '../../Components/TabBar';
 import EntryDrawer from '../../Components/ledger/EntryDrawer';
+import JournalDrafts from '../../Components/ledger/JournalDrafts';
 import NewEntryDrawer from '../../Components/ledger/NewEntryDrawer';
 import PayoutDrawer from '../../Components/ledger/PayoutDrawer';
 import PayrollDrawer from '../../Components/ledger/PayrollDrawer';
@@ -156,7 +157,7 @@ const FORMS = {
 // for expenses and payments and the ones made here by hand -- a transfer
 // (the monthly card payment), a Stripe payout, payroll, or a general
 // entry. Built by App\Http\Controllers\Web\LedgerPageController.
-export default function Journal({ entries, year, years, accounts, companies, clearingCents, canLock, periods }) {
+export default function Journal({ entries, year, years, accounts, companies, clearingCents, canLock, periods, drafts = [], canDecideDrafts = false }) {
     const tabs = canLock ? ['Entries', 'Locked periods'] : ['Entries'];
     const [tab, setTab] = useRememberedTab('bookkeeping.journal.tab', tabs);
     const [open, setOpen] = useState(null);
@@ -167,7 +168,7 @@ export default function Journal({ entries, year, years, accounts, companies, cle
     const readOnly = useReadOnly();
 
     function refresh() {
-        router.reload({ only: ['entries', 'years', 'clearingCents'] });
+        router.reload({ only: ['entries', 'years', 'clearingCents', 'drafts'] });
     }
 
     return (
@@ -189,6 +190,7 @@ export default function Journal({ entries, year, years, accounts, companies, cle
                     </>
                 )}
             />
+            <JournalDrafts drafts={drafts} canDecide={canDecideDrafts} onDecided={refresh} />
             {tabs.length > 1 && <TabBar tabs={tabs} tab={tab} setTab={setTab} />}
             {tab === 'Locked periods' && canLock
                 ? <PeriodsTab periods={periods} />

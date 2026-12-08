@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\LedgerException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -41,6 +42,33 @@ class ExpenseRule extends Model
             ->filter(fn (self $rule) => trim($rule->match) !== '' && str_contains($text, mb_strtolower(trim($rule->match))))
             ->sortByDesc(fn (self $rule) => mb_strlen(trim($rule->match)))
             ->first();
+    }
+
+    // Bank charges it covers that nobody has sorted yet: from the feed (not
+    // matched to one entered by hand), unbilled, uncategorized, and this
+    // rule is the one that wins for them. A dismiss rule only acts on
+    // charges still to come. Returns how many it sorted.
+    public function applyToWaiting(): int
+    {
+        if ($this->dismiss) {
+            return 0;
+        }
+
+        return Expense::whereNotNull('plaid_transaction_id')
+            ->where('plaid_matched', false)
+            ->where('billing_status', 'unbilled')
+            ->whereNull('category_id')
+            ->get()
+            ->filter(fn (Expense $expense) => static::for($expense->name)?->is($this))
+            ->reduce(function (int $count, Expense $expense) {
+                try {
+                    $this->applyTo($expense)->save();
+
+                    return $count + 1;
+                } catch (LedgerException) {
+                    return $count;
+                }
+            }, 0);
     }
 
     // Its settings, onto an expense (not saved). Billable only with a

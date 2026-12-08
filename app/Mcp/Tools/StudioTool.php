@@ -17,9 +17,61 @@ use Laravel\Mcp\Server\Tool;
 // one turns up in a result.
 abstract class StudioTool extends Tool
 {
+    // The permission a tool needs ('expenses', 'bookkeeping'), if any: one
+    // the staff member doesn't have isn't offered to them at all.
+    protected ?string $permission = null;
+
+    public function shouldRegister(): bool
+    {
+        if ($this->permission === null) {
+            return true;
+        }
+        $user = auth()->user() ?? auth('api')->user();
+
+        return $user instanceof User && $user->hasPermission($this->permission);
+    }
+
     protected function actor(Request $request): User
     {
         return $request->user();
+    }
+
+    // The books are only for those with the permission ('expenses' or
+    // 'bookkeeping'); a change, never for the accountant (read-only).
+    protected function requirePermission(User $user, string $permission, bool $write = false): void
+    {
+        if (! $user->hasPermission($permission) || ($write && $user->isAccountant())) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('This needs the '.ucfirst($permission).' permission in the studio app.');
+        }
+    }
+
+    // Dollars from cents, for results.
+    protected function dollars(?int $cents): ?float
+    {
+        return $cents === null ? null : round($cents / 100, 2);
+    }
+
+    protected function expenseSummary(\App\Models\Expense $expense): array
+    {
+        return [
+            'id' => $expense->id,
+            'date' => $expense->date?->toDateString(),
+            'name' => $expense->name,
+            'amount' => (float) $expense->amount,
+            'category' => $expense->category?->only('id', 'name'),
+            'vendor' => $expense->vendor?->only('id', 'name'),
+            'project' => $expense->project ? ['id' => $expense->project->id, 'name' => $expense->project->name] : null,
+            'billable' => (bool) $expense->is_billable,
+            'billing_status' => $expense->billing_status,
+            'paid_from' => $expense->paidFrom?->name,
+            // Where it came from: the card's bank feed, a bank statement
+            // line, or typed in / imported (the label says which).
+            'source' => $expense->plaid_transaction_id && ! $expense->plaid_matched ? 'bank feed' : ($expense->source_label ?: 'entered'),
+            'matched_to_bank_charge' => (bool) $expense->plaid_matched,
+            'has_receipt' => (bool) $expense->receipt_path,
+            'notes' => $expense->notes,
+            'url' => $this->link('/expenses?q='.rawurlencode($expense->name)),
+        ];
     }
 
     protected function link(string $path): string
