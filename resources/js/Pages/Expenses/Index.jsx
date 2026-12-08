@@ -22,6 +22,7 @@ import LoadMore from '../../Components/LoadMore';
 import MonthDivider from '../../Components/MonthDivider';
 import { useReadOnly } from '../../lib/permissions';
 import SettingsSection from '../../Components/SettingsSection';
+import ExpenseRules, { emptyRule, saveRule } from '../../Components/ExpenseRules';
 
 // `paidFrom` is the account a new expense starts out paid from (the
 // Capital One card).
@@ -386,6 +387,10 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
     const categoryFilter = filters.category;
     const statusFilter = filters.status;
     const [managing, setManaging] = useState(false);
+    const [managingRules, setManagingRules] = useState(false);
+    // "Always do this for charges like this": a rule saved with a bank
+    // charge (null: not asked for).
+    const [always, setAlways] = useState(null);
     const rowsRef = useListMotion();
     const [showForm, setShowForm] = useState(false);
     // The expense open in the drawer (null while creating).
@@ -454,6 +459,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
     }
 
     function startCreate() {
+        setAlways(null);
         setEditing(null);
         setSplit(null);
         setForm(emptyForm(defaultPaymentAccountId));
@@ -463,6 +469,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
     }
 
     function startEdit(expense) {
+        setAlways(null);
         setEditing(expense);
         setSplit(expense.splits?.length ? expense.splits.map((s) => splitRow(s.company_id, parseFloat(s.amount).toFixed(2))) : null);
         setForm({
@@ -487,6 +494,7 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
     }
 
     function cancel() {
+        setAlways(null);
         setShowForm(false);
         setEditing(null);
         setForm(emptyForm(defaultPaymentAccountId));
@@ -519,6 +527,17 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                 fd.append('_method', 'put');
                 const updated = await api.postForm(`/api/expenses/${editingId}`, fd);
                 setExpenses((current) => current.map((x) => (x.id === editingId ? updated : x)));
+                // Its rule, from what was just saved: charges like it to come
+                // (and any waiting) are sorted the same way.
+                if (always?.match.trim()) {
+                    await saveRule({
+                        ...emptyRule(always.match.trim()),
+                        name: form.name !== editing.name ? form.name : '',
+                        category_id: form.category_id,
+                        project_id: form.project_id,
+                        is_billable: form.is_billable && split === null,
+                    });
+                }
             } else {
                 const created = await api.postForm('/api/expenses', fd);
                 setExpenses((current) => [created, ...current]);
@@ -577,9 +596,14 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
             <PageHeader
                 title="Expenses"
                 actions={!readOnly && (
-                    <Button variant="secondary" onClick={() => setManaging(true)}>
-                        Categories &amp; taxes
-                    </Button>
+                    <>
+                        <Button variant="secondary" onClick={() => setManagingRules(true)}>
+                            Rules
+                        </Button>
+                        <Button variant="secondary" onClick={() => setManaging(true)}>
+                            Categories &amp; taxes
+                        </Button>
+                    </>
                 )}
             />
 
@@ -628,6 +652,13 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                 <Drawer onClose={() => setManaging(false)}>
                     <h2 className="drawer__title">Categories &amp; taxes</h2>
                     <CategoryAndTaxManager categories={categories} setCategories={setCategories} taxes={taxes} setTaxes={setTaxes} />
+                </Drawer>
+            )}
+
+            {managingRules && (
+                <Drawer onClose={() => setManagingRules(false)}>
+                    <h2 className="drawer__title">Rules for bank charges</h2>
+                    <ExpenseRules categories={categories} projects={projects} onApplied={reloadList} />
                 </Drawer>
             )}
 
@@ -738,6 +769,32 @@ export default function ExpensesIndex({ expenses: expensesProp, filters, hasEarl
                                 </div>
                             )}
                         </fieldset>
+
+                        {/* A charge from the bank: sort the ones like it the same way from now on. */}
+                        {editable && editing?.plaid_transaction_id && !editing.plaid_matched && parseFloat(form.amount) > 0 && !form.is_refund && (
+                            <div className="expenses__always">
+                                <Toggle
+                                    checked={always !== null}
+                                    onChange={(on) => setAlways(on ? { match: editing.name } : null)}
+                                    label="Always do this for charges like this"
+                                />
+                                {always !== null && (
+                                    <div className="form-grid">
+                                        <input
+                                            required
+                                            aria-label="For charges whose name contains"
+                                            placeholder="For charges whose name contains…"
+                                            value={always.match}
+                                            onChange={(e) => setAlways({ match: e.target.value })}
+                                            className="input form-grid__full"
+                                        />
+                                        <p className="form-hint form-grid__full">
+                                            Saves a rule: new charges whose name contains this get this expense&rsquo;s category and project{form.is_billable && split === null ? ' (billable)' : ''}{form.name !== editing.name ? ` and the name “${form.name}”` : ''}. Change it any time under Rules.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {editable && (
                             <div className="form-actions form-actions--spaced">

@@ -36,6 +36,26 @@
         line-height: var(--line-height-sm);
     }
 
+    // A rule's line in the Rules drawer: its text, then what it does.
+    &__rule-summary {
+        color: var(--color-text-muted);
+    }
+
+    &__rule-actions {
+        display: flex;
+        flex-shrink: 0;
+        gap: var(--space-1);
+    }
+
+    // "Always do this" under a bank charge's form.
+    &__always {
+        margin-top: var(--space-4);
+
+        .form-grid {
+            margin-top: var(--space-3);
+        }
+    }
+
     &__swatch-input {
         width: 2.25rem; // one-off: square, as tall as the field beside it
         height: 2.25rem;

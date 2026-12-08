@@ -6,6 +6,7 @@ use App\Exceptions\LedgerException;
 use App\Models\Account;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\ExpenseRule;
 use App\Models\PlaidDismissal;
 use App\Models\PlaidItem;
 use Illuminate\Http\Client\RequestException;
@@ -86,6 +87,15 @@ class PlaidSync
 
                     continue;
                 }
+                // A rule for it (Expenses → Rules): dismissed, or sorted as
+                // it comes in. Charges only; a refund follows the vendor's
+                // last charge.
+                $rule = $t['amount'] > 0 ? ExpenseRule::for($t['name'] ?? '', $t['merchant_name'] ?? '') : null;
+                if ($rule?->dismiss) {
+                    PlaidDismissal::firstOrCreate(['transaction_id' => $t['transaction_id']]);
+
+                    continue;
+                }
                 $expense->fill([
                     'name' => $t['merchant_name'] ?: $t['name'],
                     'amount' => $t['amount'],
@@ -95,7 +105,9 @@ class PlaidSync
                     'is_billable' => false,
                     'billing_status' => 'unbilled',
                     'source_label' => $item->sourceLabel($t['account_id'] ?? null),
-                ])->save();
+                ]);
+                $rule?->applyTo($expense);
+                $expense->save();
                 $counts['added']++;
             }
 
