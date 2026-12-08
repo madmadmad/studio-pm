@@ -34,8 +34,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('invoices:create-repeats')->dailyAt('06:00')->timezone('America/New_York');
         $schedule->command('invoices:dispatch-scheduled-sends')->everyFiveMinutes();
         $schedule->command('invoices:send-reminders')->dailyAt('09:00')->timezone('America/New_York');
-        // Yesterday's bank charges into expenses, before the day starts.
-        $schedule->command('plaid:sync')->dailyAt('05:00')->timezone('America/New_York');
+        // Bank charges into expenses every three hours (5am, 8am, 11am…), so
+        // one posted during the day shows up that day, not the next morning.
+        $schedule->command('plaid:sync')->cron('0 2-23/3 * * *')->timezone('America/New_York');
         // A new Linode charge split across clients by its invoice.
         $schedule->command('hosting:split-linode')->dailyAt('05:30')->timezone('America/New_York');
         // Check the sales tax rate each new year (CPA review).

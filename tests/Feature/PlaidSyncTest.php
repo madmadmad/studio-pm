@@ -294,6 +294,24 @@ class PlaidSyncTest extends TestCase
         $this->assertNull($entered->fresh()->plaid_transaction_id);
     }
 
+    // Bonsai's history before the start date, and anything paid from
+    // another account, is never taken for a bank charge: Google Ads bills
+    // the same $500 every few days.
+    public function test_a_charge_isnt_matched_to_history_before_the_start_date_or_another_account(): void
+    {
+        $item = $this->connectedItem();
+        $item->update(['import_from' => '2026-09-12']);
+        $bonsai = Expense::create(['name' => 'Adobe', 'amount' => 54.99, 'date' => '2026-09-11', 'billing_status' => 'unbilled', 'is_billable' => false]);
+        $checking = Expense::create(['name' => 'Adobe', 'amount' => 54.99, 'date' => '2026-09-14', 'billing_status' => 'unbilled', 'is_billable' => false, 'paid_from_account_id' => Account::forKey('checking')->id]);
+        Http::fake(['*/transactions/sync' => Http::response($this->syncPage([$this->transaction('t-1', 54.99)]))]);
+
+        $result = app(\App\Services\PlaidSync::class)->sync($item);
+
+        $this->assertSame(['added' => 1, 'updated' => 0, 'removed' => 0, 'matched' => 0], $result);
+        $this->assertNull($bonsai->fresh()->plaid_transaction_id);
+        $this->assertNull($checking->fresh()->plaid_transaction_id);
+    }
+
     public function test_oauth_banks_get_the_redirect_address_when_one_is_set(): void
     {
         Http::fake(['*/link/token/create' => Http::response(['link_token' => 'link-1'])]);

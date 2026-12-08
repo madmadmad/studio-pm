@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\LedgerException;
+use App\Models\Account;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PlaidDismissal;
@@ -79,7 +80,7 @@ class PlaidSync
                 }
                 // Already entered by hand: that expense is this charge. It
                 // stays the team's (see `plaid_matched` below).
-                if ($entered = $this->enteredByHand($t)) {
+                if ($entered = $this->enteredByHand($t, $item)) {
                     $entered->forceFill(['plaid_transaction_id' => $t['transaction_id'], 'plaid_matched' => true])->saveQuietly();
                     $counts['matched']++;
 
@@ -173,14 +174,25 @@ class PlaidSync
     // feed, the same amount, dated within MATCH_DAYS of it. An exact name
     // match wins, then the closest date, so two same-amount charges a week
     // apart each find their own.
-    private function enteredByHand(array $t): ?Expense
+    // Only an expense on the card (the account bank charges post to), and
+    // none dated before the bank's start date: that history came from Bonsai
+    // with its own charges, which the feed never brings in, so one of them
+    // can't be this charge. (A Dec 4 Google Ads $500 was taken for the
+    // Nov 30 one, and went missing.)
+    private function enteredByHand(array $t, PlaidItem $item): ?Expense
     {
         $date = Carbon::parse($t['date']);
         $name = strtolower((string) ($t['merchant_name'] ?: $t['name']));
+        $from = $date->copy()->subDays(self::MATCH_DAYS);
+        if ($item->import_from && $from->lt($item->import_from)) {
+            $from = $item->import_from->copy();
+        }
+        $card = Account::forKey('capital_one_card')?->id;
 
         return Expense::whereNull('plaid_transaction_id')
             ->where('amount', round((float) $t['amount'], 2))
-            ->whereBetween('date', [$date->copy()->subDays(self::MATCH_DAYS)->toDateString(), $date->copy()->addDays(self::MATCH_DAYS)->toDateString()])
+            ->whereBetween('date', [$from->toDateString(), $date->copy()->addDays(self::MATCH_DAYS)->toDateString()])
+            ->where(fn ($q) => $q->whereNull('paid_from_account_id')->orWhere('paid_from_account_id', $card))
             ->get()
             ->sortBy(fn (Expense $e) => [strtolower($e->name) === $name ? 0 : 1, abs($e->date->diffInDays($date))])
             ->first();
