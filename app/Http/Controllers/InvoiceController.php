@@ -499,6 +499,8 @@ class InvoiceController extends Controller
             'method' => ['required', 'in:check,ach,other'],
             'amount' => ['nullable', 'numeric', 'min:0.01'],
             'paid_on' => ['nullable', 'date', 'before_or_equal:today'],
+            // Email the client a receipt -- on unless the team turns it off.
+            'send_receipt' => ['sometimes', 'boolean'],
         ], ['paid_on.before_or_equal' => 'The payment date can’t be in the future.']);
 
         $balance = $invoice->remainingBalance();
@@ -509,7 +511,7 @@ class InvoiceController extends Controller
         $paidOn = $data['paid_on'] ?? null;
         $paidAt = $paidOn && ! Carbon::parse($paidOn)->isToday() ? Carbon::parse($paidOn)->setTime(12, 0) : now();
 
-        $invoice->recordPayment($data['method'], $amount, recordedBy: $request->user(), paidAt: $paidAt);
+        $invoice->recordPayment($data['method'], $amount, recordedBy: $request->user(), paidAt: $paidAt, sendReceipt: $data['send_receipt'] ?? true);
 
         return $invoice->load('items', 'payments');
     }

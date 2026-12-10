@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\UtcDateTime;
 use App\Enums\PaymentTerms;
+use App\Jobs\SendPaymentReceiptJob;
 use App\Services\PushAlerts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -466,14 +467,23 @@ class Invoice extends Model
     //
     // Once it's in, the people who handle invoices hear about it on their
     // devices (PushAlerts) -- all but $recordedBy, who marked it paid.
-    public function recordPayment(string $method, float $baseAmount, float $surchargeAmount = 0.0, ?string $stripePaymentIntentId = null, ?float $stripeFee = null, ?User $recordedBy = null, ?Carbon $paidAt = null): void
+    // `sendReceipt`: email the client a receipt for it once it's saved
+    // (SendPaymentReceiptJob) -- always for Stripe, the team's choice for
+    // one recorded by hand.
+    public function recordPayment(string $method, float $baseAmount, float $surchargeAmount = 0.0, ?string $stripePaymentIntentId = null, ?float $stripeFee = null, ?User $recordedBy = null, ?Carbon $paidAt = null, bool $sendReceipt = false): Payment
     {
-        DB::transaction(fn () => $this->writePayment($method, $baseAmount, $surchargeAmount, $stripePaymentIntentId, $stripeFee, $paidAt ?? now()));
+        $payment = DB::transaction(fn () => $this->writePayment($method, $baseAmount, $surchargeAmount, $stripePaymentIntentId, $stripeFee, $paidAt ?? now()));
 
         rescue(fn () => PushAlerts::invoicePaid($this, $baseAmount, $recordedBy), report: true);
+
+        if ($sendReceipt) {
+            SendPaymentReceiptJob::dispatch($payment->id);
+        }
+
+        return $payment;
     }
 
-    private function writePayment(string $method, float $baseAmount, float $surchargeAmount, ?string $stripePaymentIntentId, ?float $stripeFee, Carbon $paidAt): void
+    private function writePayment(string $method, float $baseAmount, float $surchargeAmount, ?string $stripePaymentIntentId, ?float $stripeFee, Carbon $paidAt): Payment
     {
         $payment = $this->payments()->create([
             'method' => $method,
@@ -510,6 +520,8 @@ class Invoice extends Model
         if ($paidInFull) {
             $this->expenses()->update(['billing_status' => 'billed_and_paid']);
         }
+
+        return $payment;
     }
 
     // Whether it bills costs on at cost (its category posts to an expense

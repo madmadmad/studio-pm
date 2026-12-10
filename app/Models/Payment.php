@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
-    protected $fillable = ['invoice_id', 'method', 'amount', 'surcharge_amount', 'late_fee', 'stripe_fee', 'stripe_payment_intent_id', 'paid_at'];
+    protected $fillable = ['invoice_id', 'method', 'amount', 'surcharge_amount', 'late_fee', 'stripe_fee', 'stripe_payment_intent_id', 'paid_at', 'receipt_sent_at', 'receipt_recipients', 'receipt_error'];
 
     protected $casts = [
         'paid_at' => 'datetime',
+        'receipt_sent_at' => 'datetime',
+        'receipt_recipients' => 'array',
     ];
 
     // Payments Stripe took (they carry its payment intent) land in Stripe

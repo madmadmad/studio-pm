@@ -58,6 +58,7 @@ class MarkInvoicePaidFromStripeWebhook
         $paymentIntent = $session['payment_intent'] ?? null;
         $fee = app(StripeFees::class)->forPaymentIntent($paymentIntent);
 
-        $invoice->recordPayment($method, $baseAmount, $surchargeAmount, $paymentIntent, $fee);
+        // Every payment gets the same receipt, by hand or through Stripe.
+        $invoice->recordPayment($method, $baseAmount, $surchargeAmount, $paymentIntent, $fee, sendReceipt: true);
     }
 }

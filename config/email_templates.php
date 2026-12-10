@@ -55,6 +55,19 @@ return [
         ],
     ],
 
+    'payment_receipt' => [
+        'label' => 'Payment receipt',
+        'audience' => 'The invoice’s contacts, when a payment comes in',
+        'placeholders' => ['first_name', 'amount', 'paid_on', 'method', 'invoice_number', 'balance', 'studio'],
+        'defaults' => [
+            'subject' => 'Payment received for invoice #:invoice_number',
+            'heading' => 'Hi :first_name,',
+            'message' => 'Thank you! We received your payment of :amount on :paid_on for invoice #:invoice_number.',
+            'button' => 'View invoice',
+            'note' => ":balance\n\nWe appreciate your business.",
+        ],
+    ],
+
     'staff_invite' => [
         'label' => 'Staff invitation',
         'audience' => 'New team members',

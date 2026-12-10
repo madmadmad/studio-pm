@@ -2,6 +2,7 @@ import ContactPicker from './ContactPicker';
 import { useEffect, useState } from 'react';
 import { Check, Copy, DownloadSimple, Eye, PaperPlaneTilt, PencilSimple } from '@phosphor-icons/react';
 import Button from './Button';
+import Toggle from './Toggle';
 import SettingsSection from './SettingsSection';
 import CurrencyInput from './CurrencyInput';
 import InvoiceLineItems from './InvoiceLineItems';
@@ -108,6 +109,8 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
     const [paymentAmount, setPaymentAmount] = useState(() => balanceText(initialInvoice));
     const [paymentDate, setPaymentDate] = useState(todayInAppTimezone);
     const [recordingPayment, setRecordingPayment] = useState(false);
+    // Email the client a receipt for it -- on by default.
+    const [sendReceipt, setSendReceipt] = useState(true);
     // A refund being recorded, and which payment or refund is being undone.
     const [refundOpen, setRefundOpen] = useState(false);
     const [refund, setRefund] = useState({ amount: '', refunded_on: '', method: 'check', reason: '' });
@@ -252,7 +255,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
         setRecordingPayment(true);
         setError('');
         try {
-            await api.post(`/api/invoices/${invoice.id}/mark-paid`, { method: paymentMethod, amount: paymentAmount, paid_on: paymentDate });
+            await api.post(`/api/invoices/${invoice.id}/mark-paid`, { method: paymentMethod, amount: paymentAmount, paid_on: paymentDate, send_receipt: sendReceipt });
             onChange();
         } catch (err) {
             setError(err.message || 'Could not record the payment.');
@@ -476,7 +479,15 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                         <ul className="detail-list">
                             {invoice.payments.map((payment) => (
                                 <li key={payment.id} className="detail-list__item detail-list__item--split">
-                                    <span>{formatShortDate(payment.paid_at)}{payment.method ? ` · ${payment.method}` : ''} {undoControl('payments', payment.id)}</span>
+                                    <span>
+                                        {formatShortDate(payment.paid_at)}{payment.method ? ` · ${payment.method}` : ''} {undoControl('payments', payment.id)}
+                                        {payment.receipt_sent_at && (
+                                            <span className="detail-list__note">Receipt sent to {(payment.receipt_recipients || []).join(', ')}, {formatDateTimeEastern(payment.receipt_sent_at)}</span>
+                                        )}
+                                        {!payment.receipt_sent_at && payment.receipt_error && (
+                                            <span className="detail-list__note detail-list__status--error">Receipt not sent: {payment.receipt_error}</span>
+                                        )}
+                                    </span>
                                     <span className="detail-list__amount">{formatCurrency(parseFloat(payment.amount) + parseFloat(payment.surcharge_amount))}</span>
                                 </li>
                             ))}
@@ -698,6 +709,14 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                 Record payment
                             </Button>
                         </div>
+                        <Toggle
+                            checked={sendReceipt}
+                            onChange={setSendReceipt}
+                            label={(invoice.recipient_list ?? []).some((r) => r.email)
+                                ? `Send the client a receipt (${invoice.recipient_list.filter((r) => r.email).map((r) => r.email).join(', ')})`
+                                : 'Send the client a receipt (the invoice has no contact with an email)'}
+                            className="invoice-detail__receipt-toggle"
+                        />
                     </InvoiceSection>
                 )}
 

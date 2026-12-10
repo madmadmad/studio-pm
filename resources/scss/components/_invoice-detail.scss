@@ -26,6 +26,11 @@
         width: 8.5rem;
     }
 
+    // "Send the client a receipt", under the record-payment row.
+    &__receipt-toggle {
+        margin-top: var(--space-3);
+    }
+
     // Recording a refund, under the payments.
     &__refund {
         display: grid;
