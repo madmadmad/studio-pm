@@ -109,14 +109,18 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
     const [paymentAmount, setPaymentAmount] = useState(() => balanceText(initialInvoice));
     const [paymentDate, setPaymentDate] = useState(todayInAppTimezone);
     const [recordingPayment, setRecordingPayment] = useState(false);
-    // Email the client a receipt for it -- on by default.
-    const [sendReceipt, setSendReceipt] = useState(true);
+    // Email the client a receipt for it -- on by default, except on an
+    // invoice collected in Bonsai: it's marked paid there too, so the
+    // client isn't told twice.
+    const [sendReceipt, setSendReceipt] = useState(() => !initialInvoice.collecting_in_bonsai);
     // A refund being recorded, and which payment or refund is being undone.
     const [refundOpen, setRefundOpen] = useState(false);
     const [refund, setRefund] = useState({ amount: '', refunded_on: '', method: 'check', reason: '' });
     const [refunding, setRefunding] = useState(false);
     const [confirmingUndo, setConfirmingUndo] = useState(null); // 'payments-12' | 'refunds-3'
     useEffect(() => setPaymentAmount(balanceText(invoice)), [invoice.remaining_balance]); // eslint-disable-line react-hooks/exhaustive-deps
+    // "Collect here instead" turns the receipt back on.
+    useEffect(() => setSendReceipt(!invoice.collecting_in_bonsai), [invoice.id, invoice.collecting_in_bonsai]);
     const [sendModalOpen, setSendModalOpen] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
     const [reschedulingId, setReschedulingId] = useState(null);
@@ -614,7 +618,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                 {invoice.status === 'sent' && invoice.collecting_in_bonsai && (
                     <InvoiceSection bare={bare} title="Collecting in Bonsai">
                         <p className="detail-list__item">
-                            The client has Bonsai's invoice and pays it there, so the app sends no reminders. When it's paid, record the payment here.
+                            The client has Bonsai's invoice and pays it there, so the app sends no reminders or receipt. When it's paid, record the payment here.
                         </p>
                         {!readOnly && <Button variant="link-accent" onClick={collectHere}>Collect here instead</Button>}
                     </InvoiceSection>
@@ -717,6 +721,9 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                 : 'Send the client a receipt (the invoice has no contact with an email)'}
                             className="invoice-detail__receipt-toggle"
                         />
+                        {invoice.collecting_in_bonsai && (
+                            <p className="detail-list__note">Off by default: this invoice is collected in Bonsai, where it's marked paid too.</p>
+                        )}
                     </InvoiceSection>
                 )}
 

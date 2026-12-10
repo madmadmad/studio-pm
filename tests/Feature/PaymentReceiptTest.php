@@ -89,6 +89,18 @@ class PaymentReceiptTest extends TestCase
         });
     }
 
+    public function test_an_invoice_collected_in_bonsai_sends_none_unless_asked(): void
+    {
+        Notification::fake();
+        $this->invoice->update(['collecting_in_bonsai' => true]);
+
+        $this->pay(['amount' => '400'])->assertOk();
+        Notification::assertNothingSent();
+
+        $this->pay(['amount' => '100', 'send_receipt' => true])->assertOk();
+        Notification::assertSentOnDemandTimes(PaymentReceipt::class, 1);
+    }
+
     public function test_a_stripe_payment_always_sends_one(): void
     {
         Notification::fake();
