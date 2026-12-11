@@ -22,7 +22,7 @@ use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
-#[Fillable(['name', 'job_title', 'bio', 'bio_photo_path', 'email', 'password', 'role', 'avatar_path'])]
+#[Fillable(['name', 'job_title', 'bio', 'bio_photo_path', 'email', 'password', 'role', 'avatar_path', 'joins_new_projects'])]
 #[Hidden(['password', 'remember_token', 'invite_token', 'login_token', 'two_factor_secret', 'two_factor_recovery_codes', 'avatar_path', 'bio_photo_path'])]
 // Passport's HasApiTokens, not Sanctum's (the two can't share a model): the
 // MCP server's OAuth tokens (routes/ai.php). Sanctum still signs the app's
@@ -73,6 +73,7 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
             'permissions' => 'array',
+            'joins_new_projects' => 'boolean',
         ];
     }
 

@@ -104,6 +104,21 @@ function ProfileDrawer({ user, onSaved, onClose }) {
         }
     }
 
+    // Saved as it's flipped.
+    async function toggleJoins(on) {
+        const before = current;
+        setCurrent({ ...current, joins_new_projects: on });
+        setError('');
+        try {
+            const updated = await api.patch(`/api/users/${user.id}`, { joins_new_projects: on });
+            setCurrent(updated);
+            onSaved(updated);
+        } catch (err) {
+            setCurrent(before);
+            setError(err.message || 'Could not change this.');
+        }
+    }
+
     function upload(e) {
         const file = e.target.files[0];
         e.target.value = '';
@@ -134,6 +149,13 @@ function ProfileDrawer({ user, onSaved, onClose }) {
                 {error && <div className="form-message form-message--error form-message--spaced">{error}</div>}
             </div>
             </SettingsSection>
+            {current.role !== 'accountant' && (
+                <SettingsSection title="New projects" description="Who starts on a project when it's created. Take anyone off a project they're not needed on from its team.">
+                <div className="form-panel">
+                    <Toggle checked={current.joins_new_projects !== false}onChange={toggleJoins} label="Add to new projects" />
+                </div>
+                </SettingsSection>
+            )}
             <BioForm user={current} endpoint={`/api/users/${user.id}`} photoEndpoint={`/api/users/${user.id}/bio-photo`} onSaved={(updated) => { setCurrent(updated); onSaved(updated); }} />
             </div>
         </Drawer>

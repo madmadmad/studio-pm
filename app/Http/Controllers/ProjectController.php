@@ -27,7 +27,10 @@ class ProjectController extends Controller
             'contact_id' => ['nullable', Rule::exists('contacts', 'id')->where('company_id', $company->id)],
         ]);
 
-        return $company->projects()->create($data);
+        $project = $company->projects()->create($data);
+        $project->addDefaultTeam();
+
+        return $project;
     }
 
     public function show(Project $project)

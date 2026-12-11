@@ -47,6 +47,8 @@ class UserController extends Controller
             // Their position and bio, for proposals' team sections.
             'job_title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'bio' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            // Put on every new project as it's created.
+            'joins_new_projects' => ['sometimes', 'boolean'],
         ]);
         if (array_key_exists('bio', $data)) {
             $data['bio'] = User::cleanBio($data['bio']);

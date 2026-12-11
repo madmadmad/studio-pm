@@ -50,6 +50,20 @@ class Project extends Model
         return $this->users()->wherePivotNull('unassigned_at');
     }
 
+    // A new project starts with everyone set to join new projects (on for
+    // all staff unless switched off on the Team page); anyone not needed
+    // comes off from the project's team. Only where the studio creates a
+    // project -- never the Bonsai import, whose projects are history.
+    public function addDefaultTeam(): void
+    {
+        $now = now();
+        $this->users()->syncWithoutDetaching(
+            User::staff()->where('joins_new_projects', true)->pluck('id')
+                ->mapWithKeys(fn (int $id) => [$id => ['assigned_at' => $now]])
+                ->all()
+        );
+    }
+
     /**
      * True if the given user has ever been assigned here -- used to grant
      * read-only access to past work after they're taken off the project.

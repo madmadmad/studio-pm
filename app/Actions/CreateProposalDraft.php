@@ -84,10 +84,12 @@ class CreateProposalDraft
             $projectId = $data['project_id'] ?? null;
 
             if (! $projectId && ! empty($data['new_project_name'])) {
-                $projectId = $company->projects()->create([
+                $project = $company->projects()->create([
                     'name' => $data['new_project_name'],
                     'contact_id' => $data['contact_id'] ?? null,
-                ])->id;
+                ]);
+                $project->addDefaultTeam();
+                $projectId = $project->id;
             }
 
             $proposal = $company->proposals()->create([
