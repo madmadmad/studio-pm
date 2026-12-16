@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Invoice;
 use App\Models\InvoiceCategory;
 use App\Models\Project;
+use App\Models\StudioProfile;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\BonsaiImport\BonsaiImport;
@@ -55,6 +56,28 @@ class SharedCostsTest extends TestCase
         $this->assertSame(0, Account::forKey('service_revenue')->netDebitCents());
         $this->assertSame(0, Transaction::where('type', 'income')->count());
         $this->assertSame('paid', $invoice->fresh()->status);
+    }
+
+    // Bonsai #1638: $127.00, paid late with $1.91 on top.
+    public function test_a_late_fee_is_recorded_on_top_of_the_balance(): void
+    {
+        $films = Company::create(['name' => 'Madhouse Films']);
+        $invoice = $this->invoice($films, $this->sharedCosts()->id);
+        $pay = fn (array $fields) => $this->actingAs(User::factory()->create())
+            ->postJson("/api/invoices/{$invoice->id}/mark-paid", ['method' => 'other', 'send_receipt' => false, ...$fields]);
+
+        $pay(['amount' => '128.91'])->assertUnprocessable()
+            ->assertJsonPath('message', 'That’s more than the balance due ($127.00). If the rest is a late fee, enter it under Late fee.');
+        $pay(['amount' => '127.00', 'late_fee' => '-1'])->assertUnprocessable();
+        $pay(['amount' => '127.00', 'late_fee' => '1.91'])->assertOk()->assertJsonPath('status', 'paid');
+
+        $payment = $invoice->payments()->sole();
+        $this->assertSame(128.91, $payment->received());
+        $this->assertSame(12891, Account::forKey('checking')->netDebitCents());
+        $this->assertSame(-191, Account::forKey('late_fee_income')->netDebitCents());
+        $this->assertSame(-12700, Account::forKey('shared_costs_recovered')->netDebitCents());
+        $this->assertEqualsWithDelta(0.0, $invoice->fresh()->remainingBalance(), 0.001);
+        $this->assertStringContainsString('(includes $1.91 late fee)', view('pdfs.invoice', ['invoice' => $invoice->fresh(), 'studio' => StudioProfile::current()])->render());
     }
 
     public function test_shared_costs_carry_no_sales_tax(): void

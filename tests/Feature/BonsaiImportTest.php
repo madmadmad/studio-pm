@@ -203,6 +203,33 @@ class BonsaiImportTest extends TestCase
         $this->assertSame(1, Payment::where('invoice_id', $open->id)->count());
     }
 
+    // Paid late by card: $50 + a $0.75 late fee, and a $1.52 surcharge that
+    // covers Bonsai's fee.
+    public function test_a_late_fee_paid_by_card_is_kept_apart_from_the_surcharge(): void
+    {
+        $this->import();
+        $open = Invoice::where('status', 'sent')->sole();
+        [$exp, $csv, $items] = $this->later(
+            fn ($c) => str_replace(
+                'outstanding,50.0,50.0,0.0,0.0,0.0,0.0,1.5,true,"",USD,2026-09-30,2026-10-30,""',
+                'paid,50.0,0,0.0,0.0,52.27,50.75,1.5,true,credit_card,USD,2026-09-30,2026-10-30,2026-12-02 15:00:00 UTC',
+                $c,
+            ),
+            fn ($c) => $c,
+        );
+        try {
+            app(BonsaiImport::class)->withCatchUp()->run($exp, $csv, $items, '2025-01-01', true);
+        } finally {
+            @unlink($exp);
+            @unlink($csv);
+        }
+
+        $payment = $open->payments()->sole();
+        $this->assertEqualsWithDelta(0.75, (float) $payment->late_fee, 0.001);
+        $this->assertEqualsWithDelta(1.52, (float) $payment->surcharge_amount, 0.001);
+        $this->assertEqualsWithDelta(1.52, (float) $payment->stripe_fee, 0.001);
+    }
+
     public function test_catching_up_lists_an_open_invoice_bonsai_no_longer_has(): void
     {
         $this->import();

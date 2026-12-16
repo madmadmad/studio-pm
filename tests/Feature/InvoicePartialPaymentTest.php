@@ -66,7 +66,7 @@ class InvoicePartialPaymentTest extends TestCase
 
     public function test_more_than_the_balance_or_a_future_date_is_refused(): void
     {
-        $this->pay(['amount' => '1215.51'])->assertUnprocessable()->assertJsonPath('message', 'That’s more than the balance due ($1,215.50).');
+        $this->pay(['amount' => '1215.51'])->assertUnprocessable()->assertJsonPath('message', 'That’s more than the balance due ($1,215.50). If the rest is a late fee, enter it under Late fee.');
         $this->pay(['amount' => '100', 'paid_on' => now()->addDay()->toDateString()])->assertUnprocessable()->assertJsonValidationErrors('paid_on');
 
         $this->assertSame(0, $this->invoice->payments()->count());

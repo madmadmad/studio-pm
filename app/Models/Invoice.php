@@ -467,12 +467,15 @@ class Invoice extends Model
     //
     // Once it's in, the people who handle invoices hear about it on their
     // devices (PushAlerts) -- all but $recordedBy, who marked it paid.
+    // $lateFee: what the client paid on top of the balance for paying late
+    // (Late Fee Income). It doesn't count toward what the invoice is owed.
+    //
     // `sendReceipt`: email the client a receipt for it once it's saved
     // (SendPaymentReceiptJob) -- always for Stripe, the team's choice for
     // one recorded by hand.
-    public function recordPayment(string $method, float $baseAmount, float $surchargeAmount = 0.0, ?string $stripePaymentIntentId = null, ?float $stripeFee = null, ?User $recordedBy = null, ?Carbon $paidAt = null, bool $sendReceipt = false): Payment
+    public function recordPayment(string $method, float $baseAmount, float $surchargeAmount = 0.0, ?string $stripePaymentIntentId = null, ?float $stripeFee = null, ?User $recordedBy = null, ?Carbon $paidAt = null, bool $sendReceipt = false, float $lateFee = 0.0): Payment
     {
-        $payment = DB::transaction(fn () => $this->writePayment($method, $baseAmount, $surchargeAmount, $stripePaymentIntentId, $stripeFee, $paidAt ?? now()));
+        $payment = DB::transaction(fn () => $this->writePayment($method, $baseAmount, $surchargeAmount, $stripePaymentIntentId, $stripeFee, $paidAt ?? now(), $lateFee));
 
         rescue(fn () => PushAlerts::invoicePaid($this, $baseAmount, $recordedBy), report: true);
 
@@ -483,12 +486,13 @@ class Invoice extends Model
         return $payment;
     }
 
-    private function writePayment(string $method, float $baseAmount, float $surchargeAmount, ?string $stripePaymentIntentId, ?float $stripeFee, Carbon $paidAt): Payment
+    private function writePayment(string $method, float $baseAmount, float $surchargeAmount, ?string $stripePaymentIntentId, ?float $stripeFee, Carbon $paidAt, float $lateFee): Payment
     {
         $payment = $this->payments()->create([
             'method' => $method,
             'amount' => $baseAmount,
             'surcharge_amount' => $surchargeAmount,
+            'late_fee' => $lateFee,
             'stripe_fee' => $stripeFee,
             'stripe_payment_intent_id' => $stripePaymentIntentId,
             'paid_at' => $paidAt,

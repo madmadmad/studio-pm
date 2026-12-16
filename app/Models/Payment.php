@@ -24,6 +24,13 @@ class Payment extends Model
         return $this->stripe_payment_intent_id !== null;
     }
 
+    // Everything the client paid: what went toward the invoice, any card
+    // surcharge, and any late fee on top.
+    public function received(): float
+    {
+        return round((float) $this->amount + (float) $this->surcharge_amount + (float) $this->late_fee, 2);
+    }
+
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);

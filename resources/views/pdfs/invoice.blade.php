@@ -127,8 +127,8 @@
             <tbody>
                 @foreach ($invoice->payments as $payment)
                     <tr>
-                        <td>{{ $payment->paid_at->format('M j, Y') }}</td>
-                        <td class="amount">${{ number_format($payment->amount + $payment->surcharge_amount, 2) }}</td>
+                        <td>{{ $payment->paid_at->format('M j, Y') }}@if ($payment->late_fee > 0) (includes ${{ number_format($payment->late_fee, 2) }} late fee)@endif</td>
+                        <td class="amount">${{ number_format($payment->received(), 2) }}</td>
                     </tr>
                 @endforeach
                 @foreach ($invoice->refunds as $refund)

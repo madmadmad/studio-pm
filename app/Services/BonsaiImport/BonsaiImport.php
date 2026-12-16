@@ -1067,19 +1067,24 @@ class BonsaiImport
         $online = $method !== 'other';
         $paid = $this->cents($row['paid_amount']);
         $extra = max(0, $paid - $totalCents);
-        $fee = $online ? $paid - $this->cents($row['paid_amount_after_fees']) : 0;
+        $afterFees = $this->cents($row['paid_amount_after_fees']);
+        $fee = $online ? $paid - $afterFees : 0;
+        // What's over the total is a late fee, a card surcharge or both. The
+        // surcharge covers Bonsai's fee, so when the client paid that, what's
+        // still over the total after it is the late fee.
+        $lateFee = $online && $row['client_pays_transaction_fee'] === 'true' ? min($extra, max(0, $afterFees - $totalCents)) : $extra;
         if ($paid < $totalCents) {
             $this->report->review('Paid less than the total (recorded as paid in full)', $label);
         }
-        if (! $online && $extra > 0) {
+        if ($lateFee > 0) {
             $this->report->count('Payments with a late fee');
         }
 
         $payment = $invoice->payments()->create([
             'method' => $method,
             'amount' => Money::fromCents($totalCents),
-            'surcharge_amount' => Money::fromCents($online ? $extra : 0),
-            'late_fee' => Money::fromCents($online ? 0 : $extra),
+            'surcharge_amount' => Money::fromCents($extra - $lateFee),
+            'late_fee' => Money::fromCents($lateFee),
             'stripe_fee' => $fee > 0 ? Money::fromCents($fee) : null,
             'paid_at' => Carbon::parse($row['paid_date'])->timezone(config('app.timezone')),
         ]);

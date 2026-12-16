@@ -107,6 +107,8 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
     // What's being recorded: the balance due unless changed (part of it),
     // received today unless it came in earlier.
     const [paymentAmount, setPaymentAmount] = useState(() => balanceText(initialInvoice));
+    // A late fee the client paid on top of it, if any.
+    const [lateFee, setLateFee] = useState('');
     const [paymentDate, setPaymentDate] = useState(todayInAppTimezone);
     const [recordingPayment, setRecordingPayment] = useState(false);
     // Email the client a receipt for it -- on by default, except on an
@@ -118,7 +120,10 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
     const [refund, setRefund] = useState({ amount: '', refunded_on: '', method: 'check', reason: '' });
     const [refunding, setRefunding] = useState(false);
     const [confirmingUndo, setConfirmingUndo] = useState(null); // 'payments-12' | 'refunds-3'
-    useEffect(() => setPaymentAmount(balanceText(invoice)), [invoice.remaining_balance]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        setPaymentAmount(balanceText(invoice));
+        setLateFee('');
+    }, [invoice.id, invoice.remaining_balance]); // eslint-disable-line react-hooks/exhaustive-deps
     // "Collect here instead" turns the receipt back on.
     useEffect(() => setSendReceipt(!invoice.collecting_in_bonsai), [invoice.id, invoice.collecting_in_bonsai]);
     const [sendModalOpen, setSendModalOpen] = useState(false);
@@ -259,7 +264,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
         setRecordingPayment(true);
         setError('');
         try {
-            await api.post(`/api/invoices/${invoice.id}/mark-paid`, { method: paymentMethod, amount: paymentAmount, paid_on: paymentDate, send_receipt: sendReceipt });
+            await api.post(`/api/invoices/${invoice.id}/mark-paid`, { method: paymentMethod, amount: paymentAmount, late_fee: lateFee || null, paid_on: paymentDate, send_receipt: sendReceipt });
             onChange();
         } catch (err) {
             setError(err.message || 'Could not record the payment.');
@@ -485,6 +490,9 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                 <li key={payment.id} className="detail-list__item detail-list__item--split">
                                     <span>
                                         {formatShortDate(payment.paid_at)}{payment.method ? ` · ${payment.method}` : ''} {undoControl('payments', payment.id)}
+                                        {parseFloat(payment.late_fee) > 0 && (
+                                            <span className="detail-list__note">Includes a {formatCurrency(parseFloat(payment.late_fee))} late fee</span>
+                                        )}
                                         {payment.receipt_sent_at && (
                                             <span className="detail-list__note">Receipt sent to {(payment.receipt_recipients || []).join(', ')}, {formatDateTimeEastern(payment.receipt_sent_at)}</span>
                                         )}
@@ -492,7 +500,7 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                             <span className="detail-list__note detail-list__status--error">Receipt not sent: {payment.receipt_error}</span>
                                         )}
                                     </span>
-                                    <span className="detail-list__amount">{formatCurrency(parseFloat(payment.amount) + parseFloat(payment.surcharge_amount))}</span>
+                                    <span className="detail-list__amount">{formatCurrency(parseFloat(payment.amount) + parseFloat(payment.surcharge_amount) + (parseFloat(payment.late_fee) || 0))}</span>
                                 </li>
                             ))}
                             {(invoice.refunds || []).map((r) => (
@@ -691,6 +699,14 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                 aria-label="Amount received"
                                 className="input input--sm input--inline invoice-detail__payment-amount"
                             />
+                            <CurrencyInput
+                                value={lateFee}
+                                onChange={setLateFee}
+                                placeholder="Late fee"
+                                aria-label="Late fee, if they paid one"
+                                title="A late fee they paid on top of the amount"
+                                className="input input--sm input--inline invoice-detail__payment-amount"
+                            />
                             <input
                                 type="date"
                                 value={paymentDate}
@@ -721,6 +737,9 @@ export default function InvoiceDetail({ invoice: initialInvoice, studio, invoici
                                 : 'Send the client a receipt (the invoice has no contact with an email)'}
                             className="invoice-detail__receipt-toggle"
                         />
+                        {parseFloat(lateFee) > 0 && (
+                            <p className="detail-list__note">Total received: {formatCurrency((parseFloat(paymentAmount) || 0) + parseFloat(lateFee))}. The late fee is recorded as late fee income.</p>
+                        )}
                         {invoice.collecting_in_bonsai && (
                             <p className="detail-list__note">Off by default: this invoice is collected in Bonsai, where it's marked paid too.</p>
                         )}

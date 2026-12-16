@@ -489,8 +489,9 @@ class InvoiceController extends Controller
     // fee that was never actually collected has no business in the books.
     //
     // The amount is the balance due unless a smaller one is given (a
-    // partial payment); more than the balance is refused. The date is when
-    // it came in -- today unless it's being recorded late.
+    // partial payment); more than the balance is refused. A late fee the
+    // client paid (Bonsai adds them) goes in its own field, on top. The
+    // date is when it came in -- today unless it's being recorded late.
     public function markPaid(Request $request, Invoice $invoice)
     {
         $data = $request->validate([
@@ -498,6 +499,7 @@ class InvoiceController extends Controller
             // through Stripe.
             'method' => ['required', 'in:check,ach,other'],
             'amount' => ['nullable', 'numeric', 'min:0.01'],
+            'late_fee' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'paid_on' => ['nullable', 'date', 'before_or_equal:today'],
             // Email the client a receipt -- on unless the team turns it off,
             // or the client pays it in Bonsai, whose payment is marked
@@ -508,12 +510,12 @@ class InvoiceController extends Controller
         $balance = $invoice->remainingBalance();
         abort_if($balance < 0.005, 422, 'This invoice is already paid in full.');
         $amount = isset($data['amount']) ? round((float) $data['amount'], 2) : $balance;
-        abort_if($amount - $balance > 0.005, 422, 'That’s more than the balance due ($'.number_format($balance, 2).').');
+        abort_if($amount - $balance > 0.005, 422, 'That’s more than the balance due ($'.number_format($balance, 2).'). If the rest is a late fee, enter it under Late fee.');
 
         $paidOn = $data['paid_on'] ?? null;
         $paidAt = $paidOn && ! Carbon::parse($paidOn)->isToday() ? Carbon::parse($paidOn)->setTime(12, 0) : now();
 
-        $invoice->recordPayment($data['method'], $amount, recordedBy: $request->user(), paidAt: $paidAt, sendReceipt: $data['send_receipt'] ?? ! $invoice->collecting_in_bonsai);
+        $invoice->recordPayment($data['method'], $amount, recordedBy: $request->user(), paidAt: $paidAt, sendReceipt: $data['send_receipt'] ?? ! $invoice->collecting_in_bonsai, lateFee: round((float) ($data['late_fee'] ?? 0), 2));
 
         return $invoice->load('items', 'payments');
     }

@@ -64,6 +64,17 @@ class PaymentReceiptTest extends TestCase
         $this->assertSame(['ap@alderfinch.co'], $payment->receipt_recipients);
     }
 
+    public function test_the_receipt_is_for_everything_they_paid_late_fee_included(): void
+    {
+        Notification::fake();
+
+        $this->pay(['late_fee' => '15', 'paid_on' => '2026-12-09'])->assertOk();
+
+        Notification::assertSentOnDemand(PaymentReceipt::class, fn (PaymentReceipt $receipt, array $channels, AnonymousNotifiable $notifiable) => str_contains(
+            implode(' ', $receipt->toMail($notifiable)->introLines), 'your payment of $1,015.00 on December 9, 2026'
+        ));
+    }
+
     public function test_the_team_can_choose_not_to_send_one(): void
     {
         Notification::fake();

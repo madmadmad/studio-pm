@@ -32,7 +32,7 @@ class PaymentReceipt extends Notification
 
         $mail = EmailTemplates::mail('payment_receipt', [
             'first_name' => EmailTemplates::firstName($invoice->billingContact()?->name),
-            'amount' => '$'.number_format((float) $this->payment->amount + (float) $this->payment->surcharge_amount, 2),
+            'amount' => '$'.number_format($this->payment->received(), 2),
             'paid_on' => $this->payment->paid_at->format('F j, Y'),
             'method' => self::methodName($this->payment->method),
             'invoice_number' => $invoice->invoice_number,
