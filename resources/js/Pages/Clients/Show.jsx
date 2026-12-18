@@ -210,7 +210,7 @@ function DetailsCard({ company, firmDefaultTerms }) {
     );
 }
 
-const EMPTY_CONTACT = { name: '', role: '', email: '', phone: '', is_primary: false, is_billing: false };
+const EMPTY_CONTACT = { name: '', role: '', email: '', phone: '', is_primary: false, is_billing: false, is_hosting: false };
 
 // Add or edit a contact: `contact` is the one being edited, or null to add
 // a new one to `company`. `onSaved` gets the saved contact from the server.
@@ -223,6 +223,7 @@ function ContactDrawer({ company, contact, onSaved, onClose }) {
             phone: contact.phone ?? '',
             is_primary: contact.is_primary,
             is_billing: contact.is_billing,
+            is_hosting: contact.is_hosting,
         }
         : EMPTY_CONTACT));
     const [saving, setSaving] = useState(false);
@@ -288,6 +289,14 @@ function ContactDrawer({ company, contact, onSaved, onClose }) {
                             label="Billing contact"
                         />
                         <div className="form-hint form-hint--attached">A client can have more than one.</div>
+                    </div>
+                    <div className="form-stack__break">
+                        <Toggle
+                            checked={form.is_hosting}
+                            onChange={(is_hosting) => setForm({ ...form, is_hosting })}
+                            label="Hosting contact"
+                        />
+                        <div className="form-hint form-hint--attached">Hears about their servers: updates, vulnerabilities and patches. A client can have more than one, or none.</div>
                     </div>
                 </div>
 
@@ -389,6 +398,8 @@ function ContactsCard({ company }) {
                         Primary <span className="toolbar__figure">{contacts.find((c) => c.is_primary)?.name ?? 'None'}</span>
                         {' · '}
                         Billing<span className="count">{contacts.filter((c) => c.is_billing).length}</span>
+                        {' · '}
+                        Hosting<span className="count">{contacts.filter((c) => c.is_hosting).length}</span>
                     </div>
                 )}
                 addLabel="Add contact"
@@ -409,6 +420,7 @@ function ContactsCard({ company }) {
                                 { label: 'Edit contact', onSelect: () => setEditing(contact) },
                                 { label: contact.is_primary ? 'Unset primary' : 'Make primary', onSelect: () => toggleFlag(contact, 'is_primary') },
                                 { label: contact.is_billing ? 'Unset billing' : 'Make billing', onSelect: () => toggleFlag(contact, 'is_billing') },
+                                { label: contact.is_hosting ? 'Unset hosting' : 'Make hosting', onSelect: () => toggleFlag(contact, 'is_hosting') },
                                 !contact.has_portal_access && { label: 'Invite to portal', onSelect: () => inviteToPortal(contact) },
                                 contact.has_portal_access && { label: 'Resend portal invite', onSelect: () => resendInvite(contact) },
                                 contact.has_portal_access && { label: 'Remove portal access', onSelect: () => revokePortal(contact), danger: true },

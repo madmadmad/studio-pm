@@ -22,6 +22,7 @@ class ContactController extends Controller
             'role' => ['nullable', 'string'],
             'is_primary' => ['sometimes', 'boolean'],
             'is_billing' => ['sometimes', 'boolean'],
+            'is_hosting' => ['sometimes', 'boolean'],
         ]);
 
         $contact = $company->contacts()->create($data);
@@ -41,6 +42,7 @@ class ContactController extends Controller
             'role' => ['nullable', 'string'],
             'is_primary' => ['sometimes', 'boolean'],
             'is_billing' => ['sometimes', 'boolean'],
+            'is_hosting' => ['sometimes', 'boolean'],
         ]);
 
         $contact->update($data);
@@ -57,8 +59,8 @@ class ContactController extends Controller
     }
 
     // Only one contact per company can be primary -- setting it here clears
-    // it from every other contact at the same company. Billing isn't
-    // exclusive: a client can have several billing contacts.
+    // it from every other contact at the same company. Billing and hosting
+    // aren't exclusive: a client can have several of each, or none.
     protected function enforceSingleFlags(Contact $contact): void
     {
         if ($contact->is_primary) {

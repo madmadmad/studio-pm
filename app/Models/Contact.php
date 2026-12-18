@@ -16,13 +16,14 @@ class Contact extends Model implements AuthenticatableContract
 {
     use AuthenticatableTrait, Notifiable;
 
-    protected $fillable = ['company_id', 'name', 'email', 'phone', 'role', 'is_primary', 'is_billing', 'avatar_path'];
+    protected $fillable = ['company_id', 'name', 'email', 'phone', 'role', 'is_primary', 'is_billing', 'is_hosting', 'avatar_path'];
 
     protected $appends = ['has_portal_access', 'avatar_url'];
 
     protected $casts = [
         'is_primary' => 'boolean',
         'is_billing' => 'boolean',
+        'is_hosting' => 'boolean',
         'portal_invited_at' => 'datetime',
         'remember_token_issued_at' => 'datetime',
         'last_login_at' => 'datetime',

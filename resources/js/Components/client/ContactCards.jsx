@@ -2,7 +2,7 @@ import Avatar from '../Avatar';
 import Badge from '../Badge';
 
 // A client's contacts as a grid of cards: avatar, name and role, email and
-// phone, then role badges. `menuFor(contact)` (staff only) returns the
+// phone, then role badges (Hosting only where the contacts carry it: staff). `menuFor(contact)` (staff only) returns the
 // card's settings menu; `showPortalAccess` adds the Portal access badge.
 // Shared by the staff client page and the Client Hub home.
 export default function ContactCards({ contacts, menuFor, showPortalAccess = false }) {
@@ -30,10 +30,11 @@ export default function ContactCards({ contacts, menuFor, showPortalAccess = fal
                                 {contact.phone && <div>{contact.phone}</div>}
                             </div>
                         )}
-                        {(contact.is_primary || contact.is_billing || portal) && (
+                        {(contact.is_primary || contact.is_billing || contact.is_hosting || portal) && (
                             <div className="contact-card__badges">
                                 {contact.is_primary && <Badge tone="primary" label="Primary" />}
                                 {contact.is_billing && <Badge tone="accent" label="Billing" />}
+                                {contact.is_hosting && <Badge tone="info" label="Hosting" />}
                                 {portal && <Badge tone="success" label="Portal access" />}
                             </div>
                         )}

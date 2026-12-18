@@ -50,6 +50,8 @@ class ListContactsTool extends StudioTool
                 'role' => $c->role,
                 'is_primary' => (bool) $c->is_primary,
                 'is_billing' => (bool) $c->is_billing,
+                // Hears about their servers: updates, vulnerabilities, patches.
+                'is_hosting' => (bool) $c->is_hosting,
                 'company' => $c->company ? ['id' => $c->company->id, 'name' => $c->company->name] : null,
                 // Contacts are shown on their client's page.
                 'url' => $this->link("/clients/{$c->company_id}"),

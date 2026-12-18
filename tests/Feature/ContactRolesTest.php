@@ -56,6 +56,29 @@ class ContactRolesTest extends TestCase
         $this->assertTrue($contactB->fresh()->is_primary);
     }
 
+    // Hosting sits on top of primary and billing, any number per client,
+    // and is off unless set (a client can have none).
+    public function test_hosting_contacts_sit_on_top_of_primary_and_billing(): void
+    {
+        $user = User::factory()->create();
+        $company = Company::create(['name' => 'Alder & Finch Design']);
+        $rosa = $company->contacts()->create(['name' => 'Rosa Alder', 'is_primary' => true, 'is_billing' => true]);
+
+        $priya = $this->actingAs($user)->postJson("/api/companies/{$company->id}/contacts", ['name' => 'Priya Sen'])
+            ->assertCreated()->assertJsonPath('is_hosting', false)->json('id');
+
+        $this->actingAs($user)->patchJson("/api/contacts/{$rosa->id}", ['is_hosting' => true])->assertOk()
+            ->assertJsonPath('is_primary', true)->assertJsonPath('is_billing', true)->assertJsonPath('is_hosting', true);
+        $this->actingAs($user)->patchJson("/api/contacts/{$priya}", ['is_hosting' => true])->assertOk();
+
+        $this->assertSame(2, $company->contacts()->where('is_hosting', true)->count());
+
+        $this->actingAs($user)->patchJson("/api/contacts/{$rosa->id}", ['is_hosting' => false])->assertOk()
+            ->assertJsonPath('is_primary', true)->assertJsonPath('is_billing', true);
+        $this->assertFalse($rosa->fresh()->is_hosting);
+        $this->assertTrue(Company::create(['name' => 'Marsh Grove Bakery'])->contacts()->where('is_hosting', true)->doesntExist());
+    }
+
     // What the Edit contact drawer sends: every field at once.
     public function test_a_contacts_details_can_be_edited(): void
     {
