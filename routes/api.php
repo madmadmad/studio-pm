@@ -84,6 +84,7 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
     Route::delete('site-reviews/{siteReview}', [SiteReviewController::class, 'destroy']);
     Route::post('review-comments/{reviewComment}/replies', [SiteReviewController::class, 'reply']);
     Route::patch('review-comments/{reviewComment}', [SiteReviewController::class, 'setStatus']);
+    Route::delete('review-comments/{reviewComment}', [SiteReviewController::class, 'destroyComment']);
     Route::post('projects/{project}/schedule-items/from-services', [ScheduleItemController::class, 'storeFromServices']);
     Route::put('projects/{project}/schedule-items/order', [ScheduleItemController::class, 'reorder']);
     Route::apiResource('projects.schedule-items', ScheduleItemController::class)->shallow()->only(['index', 'store', 'update', 'destroy']);

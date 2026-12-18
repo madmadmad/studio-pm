@@ -19,11 +19,14 @@ class SiteReviewController extends Controller
 {
     public function __construct(private SiteReviews $reviews) {}
 
-    public function index(Project $project): JsonResponse
+    public function index(Request $request, Project $project): JsonResponse
     {
         $this->authorize('view', $project);
 
-        return response()->json(['reviews' => $this->reviews->forAdmin($project)]);
+        return response()->json([
+            'reviews' => $this->reviews->forAdmin($project),
+            'can_delete_comments' => $request->user()->isSuperAdmin(),
+        ]);
     }
 
     public function store(Request $request, Project $project): JsonResponse
@@ -82,6 +85,19 @@ class SiteReviewController extends Controller
         $this->reviews->reply($reviewComment, $data['body'], $user->name, $user->email, $user);
 
         return response()->json(['reviews' => $this->reviews->forAdmin($project)], 201);
+    }
+
+    // A comment and its replies, gone from the tab and (on its next check)
+    // the site. Super admins only.
+    public function destroyComment(Request $request, ReviewComment $reviewComment): JsonResponse
+    {
+        $project = $reviewComment->review->project;
+        $this->authorize('view', $project);
+        abort_unless($request->user()->isSuperAdmin(), 403, 'Only a super admin can delete comments.');
+
+        $this->reviews->delete($reviewComment);
+
+        return response()->json(['reviews' => $this->reviews->forAdmin($project)]);
     }
 
     public function setStatus(Request $request, ReviewComment $reviewComment): JsonResponse

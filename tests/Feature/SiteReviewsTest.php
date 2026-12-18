@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Project;
 use App\Models\ReviewComment;
+use App\Models\ReviewReply;
 use App\Models\SiteReview;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -256,5 +257,38 @@ class SiteReviewsTest extends TestCase
         $this->actingAs($this->admin)->deleteJson("/api/site-reviews/{$review->id}")->assertNoContent();
 
         $this->assertSame(0, ReviewComment::count());
+    }
+
+    public function test_a_super_admin_can_delete_a_comment_and_its_replies(): void
+    {
+        $review = $this->review();
+        $id = $this->embed($review)->postJson('/review-api/comments', $this->pin())->json('comment.id');
+        $this->embed($review)->postJson("/review-api/comments/{$id}/replies", ['body' => 'More', 'author_name' => 'Priya Sen', 'author_email' => 'priya@alderfinch.co'])->assertCreated();
+
+        $this->actingAs($this->admin)->getJson("/api/projects/{$this->project->id}/site-reviews")->assertJsonPath('can_delete_comments', true);
+        $this->actingAs($this->admin)->deleteJson("/api/review-comments/{$id}")
+            ->assertOk()
+            ->assertJsonPath('reviews.0.pages', []);
+
+        $this->assertSame(0, ReviewComment::count());
+        $this->assertSame(0, ReviewReply::count());
+        $this->embed($review)->getJson('/review-api/comments?url='.urlencode(self::ORIGIN.'/about?a=1&b=2'))->assertJsonCount(0, 'comments');
+    }
+
+    public function test_only_a_super_admin_can_delete_a_comment(): void
+    {
+        $review = $this->review();
+        $id = $this->embed($review)->postJson('/review-api/comments', $this->pin())->json('comment.id');
+
+        $member = User::factory()->teamMember()->create();
+        $this->project->users()->attach($member->id, ['assigned_at' => now()]);
+
+        $this->actingAs($member)->getJson("/api/projects/{$this->project->id}/site-reviews")->assertJsonPath('can_delete_comments', false);
+        $this->actingAs($member)->deleteJson("/api/review-comments/{$id}")->assertForbidden();
+
+        // Nor from the site: the embed has no way to delete.
+        $this->embed($review)->deleteJson("/review-api/comments/{$id}")->assertStatus(405);
+
+        $this->assertSame(1, ReviewComment::count());
     }
 }

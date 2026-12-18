@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowSquareOut, Check, DotsThree } from '@phosphor-icons/react';
+import { ArrowSquareOut, Check, DotsThree, Trash } from '@phosphor-icons/react';
 import ActionMenu from './ActionMenu';
 import AutoResizeTextarea from './AutoResizeTextarea';
 import Badge from './Badge';
@@ -21,13 +21,17 @@ import { formatShortDate } from '../lib/format';
 // off anywhere refreshes this over Reverb.
 export default function SiteReviewsTab({ project }) {
     const [reviews, setReviews] = useState(null);
+    const [canDelete, setCanDelete] = useState(false);
     const [error, setError] = useState('');
     const [editing, setEditing] = useState(null); // 'new' or a review
     const [openComment, setOpenComment] = useState(null); // { reviewId, commentId }
 
     const load = useCallback(() => {
         api.get(`/api/projects/${project.id}/site-reviews`)
-            .then((data) => setReviews(data.reviews))
+            .then((data) => {
+                setReviews(data.reviews);
+                setCanDelete(Boolean(data.can_delete_comments));
+            })
             .catch((err) => setError(err.message || 'Could not load site reviews.'));
     }, [project.id]);
 
@@ -90,6 +94,7 @@ export default function SiteReviewsTab({ project }) {
                 <CommentDrawer
                     review={commentReview}
                     comment={comment}
+                    canDelete={canDelete}
                     onChange={setReviews}
                     onClose={() => setOpenComment(null)}
                 />
@@ -221,7 +226,7 @@ function toggleStatus(comment) {
     return api.patch(`/api/review-comments/${comment.id}`, { status: comment.status === 'resolved' ? 'open' : 'resolved' });
 }
 
-function CommentDrawer({ review, comment, onChange, onClose }) {
+function CommentDrawer({ review, comment, canDelete, onChange, onClose }) {
     const [reply, setReply] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -255,13 +260,34 @@ function CommentDrawer({ review, comment, onChange, onClose }) {
         }
     }
 
+    // Super admins only: the comment and its replies, from here and the site.
+    async function remove() {
+        if (!confirm('Delete this comment and its replies? It disappears from the site too.')) return;
+        setBusy(true);
+        try {
+            const data = await api.delete(`/api/review-comments/${comment.id}`);
+            onClose();
+            onChange(data.reviews);
+        } catch (err) {
+            setError(err.message || 'Could not delete this comment.');
+            setBusy(false);
+        }
+    }
+
     return (
         <Drawer
             onClose={onClose}
             actions={
-                <button type="button" className="text-action" onClick={toggle} disabled={busy}>
-                    {resolved ? 'Reopen' : 'Mark resolved'}
-                </button>
+                <>
+                    <button type="button" className="text-action" onClick={toggle} disabled={busy}>
+                        {resolved ? 'Reopen' : 'Mark resolved'}
+                    </button>
+                    {canDelete && (
+                        <button type="button" onClick={remove} disabled={busy} title="Delete comment" aria-label="Delete comment" className="icon-btn icon-btn--danger drawer__action">
+                            <Trash />
+                        </button>
+                    )}
+                </>
             }
         >
             <DrawerByline>

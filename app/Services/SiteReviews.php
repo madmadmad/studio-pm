@@ -42,6 +42,15 @@ class SiteReviews
         return $reply;
     }
 
+    // A comment and its replies (they cascade).
+    public function delete(ReviewComment $comment): void
+    {
+        $projectId = $comment->review->project_id;
+        $comment->delete();
+
+        static::changed($projectId);
+    }
+
     // Checked off or reopened, from the tab or the site; `$by` is who.
     public function setStatus(ReviewComment $comment, string $status, ?string $by = null): void
     {
