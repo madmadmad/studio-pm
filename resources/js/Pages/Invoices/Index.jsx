@@ -46,12 +46,13 @@ const MONTHS_STEP = 3;
 const SEARCH_DELAY_MS = 300;
 
 // The list's props, which every reload after a change brings back fresh.
-const LIST_PROPS = ['invoices', 'filters', 'hasEarlier', 'metrics', 'hasInvoices'];
+const LIST_PROPS = ['invoices', 'filters', 'hasEarlier', 'later', 'metrics', 'hasInvoices'];
 
 // The filters as the page's address: defaults left out, so /invoices is
 // the plain list.
-function addressFor({ status, q, category, months, source }) {
+function addressFor({ status, q, category, months, source, from }) {
     const params = {};
+    if (from === 'all') params.from = from;
     if (status && status !== 'all') params.status = status;
     if (q) params.q = q;
     if (category && category !== 'all') params.category = category;
@@ -103,7 +104,7 @@ function emptyDraft() {
     };
 }
 
-export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarlier, metrics, hasInvoices, companies }) {
+export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarlier, later = 0, metrics, hasInvoices, companies }) {
     const [invoices, setInvoices] = useState(invoicesProp);
     const [showForm, setShowForm] = useState(false);
     const [draft, setDraft] = useState(emptyDraft());
@@ -116,6 +117,7 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
     const [loading, setLoading] = useState(false);
     const rowsRef = useListMotion();
     const filter = filters.status;
+    const thisMonth = filter === 'all' && filters.from !== 'all';
     const categoryFilter = filters.category;
     const categories = useInvoiceCategories();
     // The accountant looks, never changes.
@@ -435,6 +437,19 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                         <option value="all">All sources</option>
                         <option value="bonsai">From Bonsai</option>
                     </select>
+                    {/* All starts at this month (the default), so the scheduled
+                        invoices ahead don't push it off the first screen; off,
+                        they're listed too (InvoiceList). */}
+                    {filter === 'all' && (
+                        <button
+                            type="button"
+                            aria-pressed={thisMonth}
+                            onClick={() => showList({ from: thisMonth ? 'all' : 'this_month', months: MONTHS_STEP })}
+                            className={`filter-bar__pill${thisMonth ? ' filter-bar__pill--active' : ''}`}
+                        >
+                            This month
+                        </button>
+                    )}
                     <div className="filter-bar__pills">
                         {STATUS_FILTERS.map((f) => (
                             <button
@@ -450,7 +465,18 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
             )}
 
             {/* The add action, directly above the list it adds to. */}
-            {!readOnly && <TabToolbar addLabel="New invoice" onAdd={openNewInvoice} />}
+            {(!readOnly || later > 0) && (
+                <TabToolbar
+                    summary={later > 0 ? (
+                        <div className="toolbar__summary">
+                            {later} scheduled after this month, hidden &middot;{' '}
+                            <button type="button" className="link-btn" onClick={() => showList({ from: 'all', months: MONTHS_STEP })}>Show them</button>
+                        </div>
+                    ) : null}
+                    addLabel={readOnly ? undefined : 'New invoice'}
+                    onAdd={readOnly ? undefined : openNewInvoice}
+                />
+            )}
             <div className="card card--flush">
                 {!hasInvoices ? (
                     <EmptyState text="No invoices yet." />

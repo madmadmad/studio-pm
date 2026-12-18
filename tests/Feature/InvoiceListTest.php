@@ -213,4 +213,33 @@ class InvoiceListTest extends TestCase
     {
         $this->page()->assertInertia(fn ($page) => $page->where('hasInvoices', false)->has('invoices', 0)->where('hasEarlier', false));
     }
+
+    public function test_all_starts_at_this_month_and_counts_the_scheduled_ones_it_hides(): void
+    {
+        $oct = $this->invoice('2026-10-31', 'draft');
+        $sep = $this->invoice('2026-09-10');
+        $nov = $this->invoice('2026-11-01', 'draft');
+        $jan = $this->invoice('2027-01-15', 'draft');
+
+        $response = $this->page();
+        $this->assertSame($this->ids($oct, $sep), $this->listed($response));
+        $this->assertSame(2, $response->viewData('page')['props']['later']);
+        $this->assertSame('this_month', $response->viewData('page')['props']['filters']['from']);
+
+        // Off, the scheduled ones are listed too (the latest three months
+        // with invoices, as ever), and nothing's hidden.
+        $all = $this->page(['from' => 'all']);
+        $this->assertSame($this->ids($oct, $nov, $jan), $this->listed($all));
+        $this->assertSame(0, $all->viewData('page')['props']['later']);
+    }
+
+    public function test_this_month_only_applies_to_all(): void
+    {
+        $oct = $this->invoice('2026-10-02', 'draft');
+        $jan = $this->invoice('2027-01-15', 'draft');
+
+        $drafts = $this->page(['status' => 'draft']);
+        $this->assertSame($this->ids($oct, $jan), $this->listed($drafts));
+        $this->assertSame(0, $drafts->viewData('page')['props']['later']);
+    }
 }

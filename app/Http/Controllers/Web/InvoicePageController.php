@@ -26,6 +26,7 @@ class InvoicePageController extends Controller
             'invoices' => $page['invoices'],
             'filters' => $list->toArray(),
             'hasEarlier' => $page['hasEarlier'],
+            'later' => $page['later'],
             'metrics' => fn () => InvoiceList::metrics(),
             // Whether there are any at all, for "No invoices yet".
             'hasInvoices' => fn () => Invoice::exists(),

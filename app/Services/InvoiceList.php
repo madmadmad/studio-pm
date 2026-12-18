@@ -37,6 +37,11 @@ class InvoiceList
     // Bonsai still collects some. Temporary, for the launch (Dec 2026).
     public string $source;
 
+    // All only: 'this_month' (the default) lists invoices issued up to the
+    // end of this month, so the year of scheduled ones ahead don't push
+    // this month off the first screen; 'all' lists those too.
+    public string $from;
+
     public function __construct(array $filters = [])
     {
         $this->status = in_array($filters['status'] ?? null, self::STATUSES, true) ? $filters['status'] : 'all';
@@ -44,11 +49,25 @@ class InvoiceList
         $this->category = (string) ($filters['category'] ?? 'all');
         $this->months = MonthWindow::months($filters['months'] ?? MonthWindow::STEP);
         $this->source = ($filters['source'] ?? null) === 'bonsai' ? 'bonsai' : 'all';
+        $this->from = ($filters['from'] ?? null) === 'all' ? 'all' : 'this_month';
     }
 
     public static function fromRequest(Request $request): self
     {
-        return new self($request->only(['status', 'q', 'category', 'months', 'source']));
+        return new self($request->only(['status', 'q', 'category', 'months', 'source', 'from']));
+    }
+
+    public function startsThisMonth(): bool
+    {
+        return $this->status === 'all' && $this->from === 'this_month';
+    }
+
+    // The first day of next month, the firm's (Eastern): This month lists
+    // what's issued before it. (A date compared as "before the 1st", not
+    // "on or before the 31st", whether it's stored with a time or not.)
+    public static function nextMonthStart(): string
+    {
+        return Carbon::now('America/New_York')->startOfMonth()->addMonthNoOverflow()->toDateString();
     }
 
     public function windowed(): bool
@@ -64,10 +83,15 @@ class InvoiceList
     }
 
     // The invoices matching the filters, before any window -- only where
-    // clauses, so it can be counted, grouped or loaded.
-    public function filtered(): Builder
+    // clauses, so it can be counted, grouped or loaded. `$upToThisMonth`
+    // false leaves out the This month cut (to count what it hides).
+    public function filtered(bool $upToThisMonth = true): Builder
     {
         $query = Invoice::query();
+
+        if ($upToThisMonth && $this->startsThisMonth()) {
+            $query->where(fn (Builder $q) => $q->whereNull('issued_on')->orWhere('issued_on', '<', self::nextMonthStart()));
+        }
 
         match ($this->status) {
             // Drafts include the ones with a send scheduled.
@@ -119,7 +143,14 @@ class InvoiceList
         $hasEarlier = $this->windowed()
             && MonthWindow::apply($query, $this->filtered(), 'issued_on', $this->months);
 
-        return ['invoices' => $query->get(), 'hasEarlier' => $hasEarlier];
+        return [
+            'invoices' => $query->get(),
+            'hasEarlier' => $hasEarlier,
+            // What This month is hiding: invoices issued after it.
+            'later' => $this->startsThisMonth()
+                ? $this->filtered(upToThisMonth: false)->where('issued_on', '>=', self::nextMonthStart())->count()
+                : 0,
+        ];
     }
 
     // The figures across the top, over every invoice: what's owed (sent
@@ -161,6 +192,7 @@ class InvoiceList
             'category' => $this->category,
             'months' => $this->months,
             'source' => $this->source,
+            'from' => $this->from,
         ];
     }
 }
