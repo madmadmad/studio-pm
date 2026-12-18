@@ -41,10 +41,11 @@ import ProposalView from '../../Components/ProposalView';
 import { hasPermission } from '../../lib/permissions';
 import { useMessagePolling } from '../../lib/useMessagePolling';
 import SettingsSection from '../../Components/SettingsSection';
+import SiteReviewsTab from '../../Components/SiteReviews';
 import { TagChips, TagPicker } from '../../Components/ProjectTags';
 
 // The team isn't a tab: it opens in a drawer from the header (TeamDrawer).
-const ALL_TABS = ['Schedule', 'Tasks', 'Notes', 'Messages', 'Files', 'Time', 'Proposals', 'Billing', 'Expenses'];
+const ALL_TABS = ['Schedule', 'Tasks', 'Notes', 'Messages', 'Files', 'Site Reviews', 'Time', 'Proposals', 'Billing', 'Expenses'];
 // The money tabs, each by its permission (`can`, from the server). Proposals
 // is everyone's: those without the permission see the approved ones.
 const TAB_PERMISSIONS = { Billing: 'invoices', Expenses: 'expenses' };
@@ -2368,6 +2369,7 @@ export default function ProjectsShow({ project, canManageTeam, canEdit, can = {}
             {tab === 'Notes' && <NotesTab project={project} />}
             {tab === 'Messages' && <MessagesTab project={project} unread={unread} />}
             {tab === 'Files' && <FilesTab project={project} />}
+            {tab === 'Site Reviews' && <SiteReviewsTab project={project} />}
             {tab === 'Time' && <TimeTab project={project} timeServices={timeServices} />}
             {tab === 'Proposals' && <ProposalsTab project={project} services={services} canEdit={can.proposals} />}
             {tab === 'Billing' && <BillingTab project={project} />}

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\LedgerException;
+use App\Http\Controllers\Embed\EmbedScriptController;
 use App\Http\Middleware\EnsureContactHasPortalAccess;
 use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,6 +25,14 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // The site review embed's API: cross-origin, token only, no session
+        // (routes/embed.php).
+        // The embed script itself is served by the app too, never cached
+        // without checking (EmbedScriptController).
+        then: function () {
+            Route::prefix('review-api')->name('review-api.')->group(base_path('routes/embed.php'));
+            Route::get('embed/review.js', EmbedScriptController::class)->name('embed.review');
+        },
     )
     // Chat's private and presence channels (routes/channels.php) are staff
     // only: /broadcasting/auth signs channels for an active staff User on the
