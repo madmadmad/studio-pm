@@ -24,6 +24,7 @@ class Contact extends Model implements AuthenticatableContract
         'is_primary' => 'boolean',
         'is_billing' => 'boolean',
         'is_hosting' => 'boolean',
+        'updates_unsubscribed_at' => 'datetime',
         'portal_invited_at' => 'datetime',
         'remember_token_issued_at' => 'datetime',
         'last_login_at' => 'datetime',

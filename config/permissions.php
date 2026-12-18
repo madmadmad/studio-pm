@@ -38,6 +38,10 @@ return [
             'label' => 'Invoices',
             'description' => 'Invoices and project billing, budgets, send alerts.',
         ],
+        'client_updates' => [
+            'label' => 'Client updates',
+            'description' => 'Email hosting contacts about their servers: updates, vulnerabilities, patches.',
+        ],
         'expenses' => [
             'label' => 'Expenses',
             'description' => 'Expenses, their categories and taxes.',

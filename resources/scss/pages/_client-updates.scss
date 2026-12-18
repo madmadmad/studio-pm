@@ -1,0 +1,69 @@
+// Client updates (Pages/ClientUpdates): the list's meta, the recipient
+// picker (clients, each with its hosting contacts), the send row and the
+// preview frame.
+
+.client-updates__row-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.client-update {
+    &__picker-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: var(--space-4);
+    }
+
+    &__companies {
+        display: grid;
+        gap: var(--space-4);
+    }
+
+    &__company {
+        display: grid;
+        gap: var(--space-1);
+    }
+
+    &__company-name {
+        font-weight: var(--font-weight-medium);
+    }
+
+    &__contact {
+        padding-left: var(--space-6);
+    }
+
+    &__email {
+        color: var(--color-text-muted);
+        overflow-wrap: anywhere;
+    }
+
+    &__missing {
+        margin-top: var(--space-4);
+    }
+
+    &__error {
+        display: block;
+        color: var(--color-danger);
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+        margin-top: var(--space-4);
+    }
+
+    &__frame {
+        display: block;
+        width: 100%;
+        height: 70vh;
+        border: var(--border-width) solid var(--color-border);
+        border-radius: var(--radius-base);
+        background-color: #f4f4f5;
+    }
+}

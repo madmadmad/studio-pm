@@ -9,7 +9,7 @@ class StudioProfile extends Model
 {
     protected $fillable = [
         'name', 'address', 'email', 'phone', 'website', 'payment_instructions',
-        'proposal_disclaimer', 'proposal_about_heading', 'proposal_about', 'proposal_email_message', 'invoice_email_message', 'email_templates', 'sales_tax_name', 'sales_tax_rate',
+        'proposal_disclaimer', 'proposal_about_heading', 'proposal_about', 'proposal_email_message', 'invoice_email_message', 'client_update_message', 'email_templates', 'sales_tax_name', 'sales_tax_rate',
     ];
 
     protected $casts = [
@@ -49,6 +49,7 @@ class StudioProfile extends Model
             'proposal_about' => config('proposals.default_about'),
             'proposal_email_message' => config('proposals.email_template'),
             'invoice_email_message' => config('invoicing.email_template'),
+            'client_update_message' => config('client_updates.default_message'),
             'sales_tax_name' => config('invoicing.sales_tax.name'),
             'sales_tax_rate' => config('invoicing.sales_tax.rate'),
         ]);

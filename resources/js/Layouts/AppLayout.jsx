@@ -16,6 +16,7 @@ const NAV_ITEMS = [
     { href: '/chat', label: 'Chat', badge: <ChatNavBadge />, staffOnly: true },
     { href: '/alerts', label: 'Alerts', badge: <AlertsNavBadge />, permission: 'invoices' },
     { href: '/clients', label: 'Clients', permission: 'clients' },
+    { href: '/client-updates', label: 'Client updates', permission: 'client_updates' },
     { href: '/projects', label: 'Projects', staffOnly: true },
     // Time and Timesheets (/time-entries, /timesheets) are hidden while time
     // is logged only inside projects (each project's Time tab). The pages

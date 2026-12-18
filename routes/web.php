@@ -6,20 +6,21 @@ use App\Http\Controllers\Dev\NotificationPreviewController;
 use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\Portal\TaskFileController as PortalTaskFileController;
+use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\StudioContractController;
 use App\Http\Controllers\TaskFileController;
-use App\Http\Controllers\ProjectFileController;
+use App\Http\Controllers\VendorController;
 use App\Http\Controllers\Web\AcceptInvitationController;
 use App\Http\Controllers\Web\AccountantSignInController;
 use App\Http\Controllers\Web\AlertPageController;
 use App\Http\Controllers\Web\BookkeepingPageController;
 use App\Http\Controllers\Web\ChatPageController;
 use App\Http\Controllers\Web\ClientPageController;
+use App\Http\Controllers\Web\ClientUpdatePageController;
+use App\Http\Controllers\Web\ClientUpdateUnsubscribeController;
 use App\Http\Controllers\Web\DashboardController;
-use App\Http\Controllers\VendorController;
 use App\Http\Controllers\Web\ExpensePageController;
-use App\Http\Controllers\Web\VendorPageController;
 use App\Http\Controllers\Web\InvoicePageController;
 use App\Http\Controllers\Web\LedgerPageController;
 use App\Http\Controllers\Web\LedgerReportPageController;
@@ -39,6 +40,7 @@ use App\Http\Controllers\Web\ServicePageController;
 use App\Http\Controllers\Web\SettingsPageController;
 use App\Http\Controllers\Web\TimePageController;
 use App\Http\Controllers\Web\UserPageController;
+use App\Http\Controllers\Web\VendorPageController;
 use App\Http\Controllers\Web\WebManifestController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -81,6 +83,9 @@ Route::get('/i/{token}', [PublicInvoiceController::class, 'show'])->name('invoic
 // The public pages report that they've been opened (App\Support\DocumentViews).
 Route::post('/i/{token}/viewed', [PublicInvoiceController::class, 'viewed'])->middleware('throttle:30,1')->name('invoices.public.viewed');
 Route::post('/p/{token}/viewed', [PublicProposalController::class, 'viewed'])->middleware('throttle:30,1')->name('proposals.public.viewed');
+// A client update's unsubscribe link (signed, never expires).
+Route::get('/updates/unsubscribe/{contact}', [ClientUpdateUnsubscribeController::class, 'show'])->middleware('signed')->name('client-updates.unsubscribe');
+Route::post('/updates/unsubscribe/{contact}', [ClientUpdateUnsubscribeController::class, 'store'])->middleware(['signed', 'throttle:30,1']);
 Route::get('/i/{token}/pdf', [PublicInvoiceController::class, 'pdf'])->name('invoices.public.pdf');
 
 // The installable app's manifest (Add to Dock / Install / Home Screen).
@@ -142,6 +147,11 @@ Route::middleware(['auth', 'accountant.restrict', 'two-factor.required'])->group
         Route::get('/clients', [ClientPageController::class, 'index'])->name('clients.index');
         Route::get('/clients/{company}', [ClientPageController::class, 'show'])->name('clients.show');
         Route::get('/clients/{company}/portal-preview', [PortalPreviewController::class, 'start'])->name('clients.portal-preview');
+    });
+
+    Route::middleware('permission:client_updates')->group(function () {
+        Route::get('/client-updates', [ClientUpdatePageController::class, 'index'])->name('client-updates.index');
+        Route::get('/client-updates/{clientUpdate}', [ClientUpdatePageController::class, 'show'])->name('client-updates.show');
     });
 
     Route::middleware('permission:invoices')->group(function () {

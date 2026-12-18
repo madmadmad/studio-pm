@@ -9,12 +9,12 @@ use App\Http\Controllers\Chat\ChatMessageController;
 use App\Http\Controllers\Chat\ConversationController;
 use App\Http\Controllers\Chat\GifController;
 use App\Http\Controllers\ClientSessionController;
+use App\Http\Controllers\ClientUpdateController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ExpenseCategoryController;
-use App\Http\Controllers\ExpenseRuleController;
-use App\Http\Controllers\VendorController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\ExpenseRuleController;
 use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\HostingServerController;
 use App\Http\Controllers\InvoiceCategoryController;
@@ -36,6 +36,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectAssignmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectFavoriteController;
+use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReconciliationController;
@@ -45,17 +46,17 @@ use App\Http\Controllers\StudioContractController;
 use App\Http\Controllers\StudioLogoController;
 use App\Http\Controllers\StudioProfileController;
 use App\Http\Controllers\SubtaskController;
+use App\Http\Controllers\TagController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TaskFavoriteController;
 use App\Http\Controllers\TaskFileController;
-use App\Http\Controllers\ProjectFileController;
 use App\Http\Controllers\TaxController;
 use App\Http\Controllers\TimeEntryController;
-use App\Http\Controllers\TagController;
 use App\Http\Controllers\TodoCategoryController;
 use App\Http\Controllers\TodoController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required'])->name('api.')->group(function () {
@@ -170,6 +171,17 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
         Route::post('contacts/{contact}/portal-invite', [PortalInviteController::class, 'store']);
         Route::post('contacts/{contact}/portal-invite/resend', [PortalInviteController::class, 'resend']);
         Route::delete('contacts/{contact}/portal-invite', [PortalInviteController::class, 'destroy']);
+    });
+
+    Route::middleware('permission:client_updates')->group(function () {
+        Route::post('client-updates', [ClientUpdateController::class, 'store']);
+        Route::post('client-updates/preview', [ClientUpdateController::class, 'preview']);
+        Route::put('client-updates/default-message', [ClientUpdateController::class, 'saveDefault']);
+        Route::patch('client-updates/{clientUpdate}', [ClientUpdateController::class, 'update']);
+        Route::delete('client-updates/{clientUpdate}', [ClientUpdateController::class, 'destroy']);
+        Route::post('client-updates/{clientUpdate}/test', [ClientUpdateController::class, 'test'])->middleware('throttle:10,1');
+        Route::post('client-updates/{clientUpdate}/send', [ClientUpdateController::class, 'send']);
+        Route::post('client-updates/{clientUpdate}/retry', [ClientUpdateController::class, 'retry']);
     });
 
     Route::middleware('permission:services')->apiResource('services', ServiceController::class);

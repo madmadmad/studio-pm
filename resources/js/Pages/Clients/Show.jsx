@@ -342,6 +342,16 @@ function ContactsCard({ company }) {
         }
     }
 
+    // Only when they've asked to hear about their servers again.
+    async function resubscribe(contact) {
+        if (!confirm(`${contact.name} unsubscribed from client updates. Only resubscribe them if they've asked to get them again. Resubscribe?`)) return;
+        try {
+            applySaved(await api.patch(`/api/contacts/${contact.id}`, { resubscribe: true }));
+        } catch (err) {
+            alert(err.message || 'Could not update this contact.');
+        }
+    }
+
     async function inviteToPortal(contact) {
         if (!contact.email) {
             alert('Add an email address for this contact before inviting them to the portal.');
@@ -421,6 +431,7 @@ function ContactsCard({ company }) {
                                 { label: contact.is_primary ? 'Unset primary' : 'Make primary', onSelect: () => toggleFlag(contact, 'is_primary') },
                                 { label: contact.is_billing ? 'Unset billing' : 'Make billing', onSelect: () => toggleFlag(contact, 'is_billing') },
                                 { label: contact.is_hosting ? 'Unset hosting' : 'Make hosting', onSelect: () => toggleFlag(contact, 'is_hosting') },
+                                contact.updates_unsubscribed_at && { label: 'Resubscribe to client updates', onSelect: () => resubscribe(contact) },
                                 !contact.has_portal_access && { label: 'Invite to portal', onSelect: () => inviteToPortal(contact) },
                                 contact.has_portal_access && { label: 'Resend portal invite', onSelect: () => resendInvite(contact) },
                                 contact.has_portal_access && { label: 'Remove portal access', onSelect: () => revokePortal(contact), danger: true },

@@ -43,8 +43,15 @@ class ContactController extends Controller
             'is_primary' => ['sometimes', 'boolean'],
             'is_billing' => ['sometimes', 'boolean'],
             'is_hosting' => ['sometimes', 'boolean'],
+            // Only ever back on: when a client asks to hear about their
+            // servers again after unsubscribing.
+            'resubscribe' => ['sometimes', 'accepted'],
         ]);
 
+        if ($data['resubscribe'] ?? false) {
+            $contact->forceFill(['updates_unsubscribed_at' => null]);
+        }
+        unset($data['resubscribe']);
         $contact->update($data);
         $this->enforceSingleFlags($contact);
 

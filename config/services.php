@@ -24,6 +24,10 @@ return [
 
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
+        // Client updates go on this stream when it's set (Postmark keeps
+        // emails to a list apart from one-to-one ones); otherwise the
+        // default one.
+        'broadcast_stream' => env('POSTMARK_BROADCAST_STREAM'),
     ],
 
     'resend' => [

@@ -30,11 +30,12 @@ export default function ContactCards({ contacts, menuFor, showPortalAccess = fal
                                 {contact.phone && <div>{contact.phone}</div>}
                             </div>
                         )}
-                        {(contact.is_primary || contact.is_billing || contact.is_hosting || portal) && (
+                        {(contact.is_primary || contact.is_billing || contact.is_hosting || contact.updates_unsubscribed_at || portal) && (
                             <div className="contact-card__badges">
                                 {contact.is_primary && <Badge tone="primary" label="Primary" />}
                                 {contact.is_billing && <Badge tone="accent" label="Billing" />}
                                 {contact.is_hosting && <Badge tone="info" label="Hosting" />}
+                                {contact.updates_unsubscribed_at && <Badge tone="warning" label="Unsubscribed from updates" />}
                                 {portal && <Badge tone="success" label="Portal access" />}
                             </div>
                         )}

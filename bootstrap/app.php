@@ -46,6 +46,9 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        // A mail app's own unsubscribe button posts with no CSRF token
+        // (the link is signed instead).
+        $middleware->validateCsrfTokens(except: ['updates/unsubscribe/*']);
         $middleware->web(append: [
             HandleInertiaRequests::class,
             FullPageOAuthRedirect::class,

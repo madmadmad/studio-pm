@@ -49,6 +49,25 @@ class RichText
         return $html;
     }
 
+    // toSafeHtml(), styled inline for mail apps (which drop most <style>
+    // rules): the client update email.
+    public static function toEmailHtml(?string $value): string
+    {
+        $text = 'font-size:14px; line-height:22px; color:#23262e;';
+        $styles = [
+            'p' => "margin:0 0 14px; {$text}",
+            'h2' => 'margin:20px 0 8px; font-size:18px; line-height:24px; font-weight:600; color:#23262e;',
+            'h3' => 'margin:18px 0 6px; font-size:16px; line-height:22px; font-weight:600; color:#23262e;',
+            'h4' => 'margin:16px 0 6px; font-size:14px; line-height:22px; font-weight:600; color:#23262e;',
+            'ul' => 'margin:0 0 14px; padding-left:22px;',
+            'ol' => 'margin:0 0 14px; padding-left:22px;',
+            'li' => "margin:0 0 4px; {$text}",
+        ];
+
+        // Attributes are all stripped, so each tag opens bare.
+        return preg_replace_callback('/<(p|h2|h3|h4|ul|ol|li)>/', fn (array $m) => "<{$m[1]} style=\"{$styles[$m[1]]}\">", self::toSafeHtml($value));
+    }
+
     // Mirrors toPlainText(): one line per paragraph or heading, list items
     // prefixed with "- ". Used to spot item details that just repeat the
     // item's name (a custom item's name is its details as plain text).
