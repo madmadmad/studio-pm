@@ -171,4 +171,9 @@ class Project extends Model
     {
         return $this->hasMany(Message::class)->whereNull('parent_id')->oldest('sent_at');
     }
+
+    public function siteReviews(): HasMany
+    {
+        return $this->hasMany(SiteReview::class);
+    }
 }

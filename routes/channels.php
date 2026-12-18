@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Conversation;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -20,3 +21,7 @@ Broadcast::channel('conversation.{conversation}', fn (User $user, Conversation $
 Broadcast::channel('chat.presence', fn (User $user) => $user->can('viewAny', Conversation::class)
     ? ['id' => $user->id, 'name' => $user->name]
     : false, ['guards' => ['web']]);
+
+// A project's site reviews changed (SiteReviewActivity): for whoever can
+// see the project, to refresh its Site Reviews tab.
+Broadcast::channel('site-reviews.{project}', fn (User $user, Project $project) => $user->can('view', $project), ['guards' => ['web']]);

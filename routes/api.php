@@ -42,6 +42,7 @@ use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ScheduleItemController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\SiteReviewController;
 use App\Http\Controllers\StudioContractController;
 use App\Http\Controllers\StudioLogoController;
 use App\Http\Controllers\StudioProfileController;
@@ -75,6 +76,14 @@ Route::middleware(['auth:sanctum', 'accountant.restrict', 'two-factor.required']
     Route::post('projects/{project}/files', [ProjectFileController::class, 'store']);
     Route::delete('project-files/{file}', [ProjectFileController::class, 'destroy']);
     Route::apiResource('projects.notes', NoteController::class)->shallow()->only(['index', 'store', 'update', 'destroy']);
+    // Site reviews: clients' pins on a project's dev site (SiteReviewController).
+    Route::get('projects/{project}/site-reviews', [SiteReviewController::class, 'index']);
+    Route::post('projects/{project}/site-reviews', [SiteReviewController::class, 'store']);
+    Route::patch('site-reviews/{siteReview}', [SiteReviewController::class, 'update']);
+    Route::post('site-reviews/{siteReview}/token', [SiteReviewController::class, 'regenerateToken']);
+    Route::delete('site-reviews/{siteReview}', [SiteReviewController::class, 'destroy']);
+    Route::post('review-comments/{reviewComment}/replies', [SiteReviewController::class, 'reply']);
+    Route::patch('review-comments/{reviewComment}', [SiteReviewController::class, 'setStatus']);
     Route::post('projects/{project}/schedule-items/from-services', [ScheduleItemController::class, 'storeFromServices']);
     Route::put('projects/{project}/schedule-items/order', [ScheduleItemController::class, 'reorder']);
     Route::apiResource('projects.schedule-items', ScheduleItemController::class)->shallow()->only(['index', 'store', 'update', 'destroy']);

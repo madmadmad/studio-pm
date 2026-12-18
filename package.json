@@ -3,7 +3,9 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "vite build && vite build -c vite.embed.config.js",
+        "build:embed": "vite build -c vite.embed.config.js",
+        "dev:embed": "vite build -c vite.embed.config.js --watch",
         "dev": "vite"
     },
     "devDependencies": {
@@ -16,9 +18,11 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
+        "@floating-ui/dom": "^1.8.1",
         "@formkit/auto-animate": "^0.10.0",
         "@inertiajs/react": "^3.7.1",
         "@laravel/passkeys": "^0.4.0",
+        "@medv/finder": "^4.0.2",
         "@phosphor-icons/react": "^2.1.10",
         "@tiptap/pm": "^3.31.3",
         "@tiptap/react": "^3.31.3",
@@ -26,6 +30,7 @@
         "@vitejs/plugin-react": "^6.1.1",
         "frimousse": "^0.4.0",
         "laravel-echo": "^2.6.1",
+        "preact": "^11.3.0",
         "pusher-js": "^8.6.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
