@@ -271,7 +271,7 @@
     // the font's own spacing, which is already tight.
     --letter-spacing-body: 0em;
     --letter-spacing-display: -0.05rem; // display headings
-    --letter-spacing-figures: -.04em; // metric card numbers; em, so it scales with their size
+    --letter-spacing-figures: -.02em; // metric card numbers; em, so it scales with their size
     --letter-spacing-nav: -0.001em; // the sidebar's nav links
     --letter-spacing-control: -0.002em; // buttons and filter pills
     // Small labels get a little more room than the curve gives: metric

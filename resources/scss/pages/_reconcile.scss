@@ -157,8 +157,7 @@
         list-style: none;
     }
 
-    &__check,
-    &__notice {
+    &__check {
         display: flex;
         align-items: flex-start;
         gap: var(--space-2);
@@ -174,16 +173,41 @@
         }
     }
 
-    &__check--warn svg,
-    &__notice svg {
+    &__check--warn svg {
         color: var(--color-danger);
     }
 
-    // On a statement: something to look at before ticking.
+    // On a statement: something to look at before ticking. No fill or
+    // icon: a red bar down its left edge (as thick as the active tab's
+    // underline), and room between one and the next.
     &__notice {
-        margin: 0;
-        padding: var(--space-3);
-        background-color: var(--color-danger-soft);
-        border-radius: var(--radius-base);
+        margin: 0 0 var(--space-section);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-sm);
+        padding: var(--space-1) 0 var(--space-1) var(--space-3);
+        border-left: var(--border-width-tab) solid var(--color-danger);
+    }
+
+    // Finish / Reopen set apart from the notices above them.
+    &__notice + &__actions {
+        margin-top: var(--space-6);
+    }
+}
+
+// The local-only preview (Pages/Dev/ReconcilePreview): the variations
+// below the full page, each under a caption, set well apart from it.
+.reconcile-preview {
+    &__variations {
+        margin-top: var(--space-12);
+        padding-top: var(--space-8);
+        border-top: var(--border-width) dashed var(--color-border);
+    }
+
+    &__variation + &__variation {
+        margin-top: var(--space-10);
+    }
+
+    &__caption {
+        margin-bottom: var(--space-3);
     }
 }

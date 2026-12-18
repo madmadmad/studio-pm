@@ -227,6 +227,9 @@ Route::middleware(['auth', 'accountant.restrict', 'two-factor.required'])->group
             Route::get('/dev/mail/proposal/{proposal?}', [ProposalController::class, 'emailBrowserPreview'])->name('dev.mail.proposal');
             Route::get('/dev/mail/invoice/{invoice?}', [InvoiceController::class, 'emailBrowserPreview'])->name('dev.mail.invoice');
             Route::get('/dev/mail/notification/{type?}', [NotificationPreviewController::class, 'show'])->name('dev.mail.notification');
+            // Every part a reconciliation page can show, with sample
+            // figures, for styling (Pages/Dev/ReconcilePreview).
+            Route::get('/dev/reconcile', fn () => Inertia::render('Dev/ReconcilePreview'))->name('dev.reconcile');
         }
 
         // Live reference for the shared button/card/field/table classes in
