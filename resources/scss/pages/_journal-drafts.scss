@@ -28,11 +28,25 @@
         white-space: pre-line;
     }
 
-    &__decided {
+    // "Drafts to review", and its count or "Nothing waiting" beside it.
+    &__title {
         display: flex;
-        flex-direction: column;
+        align-items: center;
         gap: var(--space-2);
+        margin-bottom: var(--space-3);
+    }
+
+    &__heading {
+        margin-bottom: 0;
+    }
+
+    &__none {
         font-size: var(--font-size-sm);
         line-height: var(--line-height-sm);
+        color: var(--color-text-subtle);
+    }
+
+    &__label {
+        margin-top: var(--space-4);
     }
 }

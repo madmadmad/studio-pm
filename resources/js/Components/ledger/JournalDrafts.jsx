@@ -2,16 +2,17 @@ import { useState } from 'react';
 import Badge from '../Badge';
 import Button from '../Button';
 import { api } from '../../lib/api';
-import { formatCurrency, formatDate } from '../../lib/format';
+import { formatCurrency, formatDate, formatShortDate } from '../../lib/format';
 
 const money = (cents) => (cents ? formatCurrency(cents / 100) : '');
 
 // Journal entries drafted through the studio connector (Claude, working
 // with someone on the team), above the journal until someone decides. A
 // super admin or the accountant (never whoever drafted it) posts one -- it goes into the books as
-// written, under their name -- or discards it. Decided ones stay listed a
-// while, linked to what they became.
-export default function JournalDrafts({ drafts, canDecide, onDecided }) {
+// written, under their name -- or discards it. The last few decided stay
+// listed under Recently decided, a posted one opening its entry
+// (`onOpenEntry`, given the entry's id) when it's one of `entryIds`.
+export default function JournalDrafts({ drafts, canDecide, onDecided, onOpenEntry, entryIds }) {
     const [busy, setBusy] = useState(null);
     const [error, setError] = useState('');
     const pending = drafts.filter((d) => d.status === 'pending');
@@ -34,9 +35,13 @@ export default function JournalDrafts({ drafts, canDecide, onDecided }) {
 
     return (
         <section className="page-section journal-drafts">
-            <h2 className="section-heading">Drafts to review{pending.length ? ` (${pending.length})` : ''}</h2>
+            <div className="journal-drafts__title">
+                <h2 className="section-heading journal-drafts__heading">Drafts to review</h2>
+                {pending.length > 0
+                    ? <span className="count">{pending.length}</span>
+                    : <span className="journal-drafts__none">Nothing waiting</span>}
+            </div>
             {error && <div className="form-message form-message--error form-message--spaced">{error}</div>}
-            {pending.length === 0 && <p className="form-hint">Nothing waiting.</p>}
             {pending.map((draft) => (
                 <div key={draft.id} className="card journal-drafts__card">
                     <div className="journal-drafts__head">
@@ -79,14 +84,39 @@ export default function JournalDrafts({ drafts, canDecide, onDecided }) {
                 </div>
             ))}
             {decided.length > 0 && (
-                <ul className="journal-drafts__decided">
-                    {decided.map((draft) => (
-                        <li key={draft.id}>
-                            <Badge tone={draft.status === 'posted' ? 'success' : 'neutral'} label={draft.status === 'posted' ? `Posted #${draft.entry_number ?? ''}` : 'Discarded'} />
-                            {' '}{draft.memo} <span className="table__cell--muted">({draft.decided_by})</span>
-                        </li>
-                    ))}
-                </ul>
+                <>
+                    <div className="section-label section-label--tight journal-drafts__label">Recently decided</div>
+                    <div className="card card--flush">
+                        <table className="table">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>Decided</th>
+                                    <th>Memo</th>
+                                    <th>Status</th>
+                                    <th className="table__secondary">Drafted by</th>
+                                    <th className="table__secondary">Decided by</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {decided.map((draft) => {
+                                    const posted = draft.status === 'posted';
+                                    const opens = posted && onOpenEntry && entryIds?.has(draft.entry_id);
+                                    return (
+                                        <tr key={draft.id} onClick={opens ? () => onOpenEntry(draft.entry_id) : undefined} className={opens ? 'table__row--link' : undefined}>
+                                            <td className="table__cell--muted u-tabular-nums">{posted ? draft.entry_number : '—'}</td>
+                                            <td>{draft.decided_at ? formatShortDate(draft.decided_at) : '—'}</td>
+                                            <td className="table__cell--strong">{draft.memo}</td>
+                                            <td><Badge tone={posted ? 'success' : 'neutral'} label={posted ? 'Posted' : 'Discarded'} /></td>
+                                            <td className="table__secondary table__cell--muted">{draft.created_by ?? '—'}</td>
+                                            <td className="table__secondary table__cell--muted">{draft.decided_by ?? '—'}</td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                </>
             )}
         </section>
     );

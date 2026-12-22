@@ -66,6 +66,8 @@ class JournalEntryDraft extends Model
             'created_by_id' => $this->created_by,
             'created_at' => $this->created_at?->toIso8601String(),
             'decided_by' => $this->decider?->name,
+            'decided_at' => $this->decided_at?->toIso8601String(),
+            'entry_id' => $this->journal_entry_id,
             'entry_number' => $this->entry?->entry_number,
             'statement_line' => $row ? ['date' => $row['date'], 'description' => $row['description'], 'cents' => $row['cents'], 'statement_date' => $this->reconciliation->statement_date->toDateString()] : null,
             'lines' => collect($this->lines)->map(fn (array $line) => [

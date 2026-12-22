@@ -171,6 +171,14 @@ export default function Journal({ entries, year, years, accounts, companies, cle
         router.reload({ only: ['entries', 'years', 'clearingCents', 'drafts'] });
     }
 
+    // A posted draft's entry, from Recently decided -- when it's in the
+    // year listed (JournalDrafts only links those).
+    const entryIds = new Set(entries.map((e) => e.id));
+    function openEntry(id) {
+        const entry = entries.find((e) => e.id === id);
+        if (entry) setOpen(entry);
+    }
+
     return (
         <AppLayout>
             <Head title="Journal" />
@@ -190,7 +198,7 @@ export default function Journal({ entries, year, years, accounts, companies, cle
                     </>
                 )}
             />
-            <JournalDrafts drafts={drafts} canDecide={canDecideDrafts} onDecided={refresh} />
+            <JournalDrafts drafts={drafts} canDecide={canDecideDrafts} onDecided={refresh} onOpenEntry={openEntry} entryIds={entryIds} />
             {tabs.length > 1 && <TabBar tabs={tabs} tab={tab} setTab={setTab} />}
             {tab === 'Locked periods' && canLock
                 ? <PeriodsTab periods={periods} />
