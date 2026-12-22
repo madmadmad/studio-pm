@@ -33,20 +33,29 @@ function niceStep(range, count = 4) {
     return step;
 }
 
-// Bookkeeping's series: income, expenses and operating expenses (payroll
-// in, client media, printing and hosting out) as bars, net as the line.
+// Bookkeeping's series: invoiced (what was sent to clients that month,
+// paid since or not), income, expenses and operating expenses (payroll in,
+// client media, printing and hosting out) as bars, net as the line.
 const BOOKKEEPING = {
     bars: [
+        { key: 'invoiced', label: 'Invoiced', tone: 'primary-soft' },
         { key: 'income', label: 'Income', tone: 'primary' },
         { key: 'expenses', label: 'Expenses', tone: 'muted' },
         { key: 'operating', label: 'Operating expenses', tone: 'dark' },
     ],
     line: { key: 'net', label: 'Net' },
-    ariaLabel: 'Income, expenses and net by month',
+    ariaLabel: 'Invoiced, income, expenses and net by month',
+};
+
+// The Invoices page's: what was sent to clients each month, on its own.
+export const INVOICED_SERIES = {
+    bars: [{ key: 'invoiced', label: 'Invoiced', tone: 'primary' }],
+    ariaLabel: 'Invoiced by month',
 };
 
 // `series.format`: 'currency' (the default) or 'hours'. `series.floor`: the
 // least the scale reaches up to, so an empty year still has a sensible axis.
+// `series.line` is optional: without one, it's bars alone.
 
 // The year at a glance: a group of bars per month with a line over them,
 // months still to come left empty. Hover a month for its figures. Which
@@ -71,9 +80,9 @@ export default function YearChart({ months, year, series = BOOKKEEPING, title })
     const { bars, line } = series;
     const format = FORMATS[series.format ?? 'currency'];
     // A month is past (or current) once it has figures; future ones are null.
-    const isKnown = (m) => m[line.key] !== null;
+    const isKnown = (m) => (line ? m[line.key] : m[bars[0].key]) !== null;
     const known = months.filter(isKnown);
-    const values = known.flatMap((m) => [...bars.map((b) => m[b.key] ?? 0), m[line.key]]);
+    const values = known.flatMap((m) => [...bars.map((b) => m[b.key] ?? 0), ...(line ? [m[line.key]] : [])]);
     const top = Math.max(series.floor ?? 0, ...values);
     const bottom = Math.min(0, ...values);
     const step = niceStep(top - bottom || 1);
@@ -94,7 +103,7 @@ export default function YearChart({ months, year, series = BOOKKEEPING, title })
     const cx = (i) => gx(i) + group / 2;
     const bar = (value) => ({ y: Math.min(y(value), y(0)), h: Math.abs(y(value) - y(0)) });
 
-    const linePoints = months.map((m, i) => (isKnown(m) ? `${cx(i)},${y(m[line.key])}` : null)).filter(Boolean);
+    const linePoints = line ? months.map((m, i) => (isKnown(m) ? `${cx(i)},${y(m[line.key])}` : null)).filter(Boolean) : [];
     const total = (key) => known.reduce((sum, m) => sum + (m[key] ?? 0), 0);
 
     const hovered = hover !== null ? months[hover] : null;
@@ -107,7 +116,7 @@ export default function YearChart({ months, year, series = BOOKKEEPING, title })
                     {bars.map((b) => (
                         <span key={b.key} className={`year-chart__key year-chart__key--${b.tone}`}>{b.label} <strong>{format.full(total(b.key))}</strong></span>
                     ))}
-                    <span className="year-chart__key year-chart__key--line">{line.label} <strong>{format.full(total(line.key))}</strong></span>
+                    {line && <span className="year-chart__key year-chart__key--line">{line.label} <strong>{format.full(total(line.key))}</strong></span>}
                 </div>
             </div>
 
@@ -133,7 +142,7 @@ export default function YearChart({ months, year, series = BOOKKEEPING, title })
                         ))}
 
                         {linePoints.length > 1 && <polyline points={linePoints.join(' ')} className="year-chart__line" />}
-                        {months.map((m, i) => isKnown(m) && (
+                        {line && months.map((m, i) => isKnown(m) && (
                             <circle key={m.month} cx={cx(i)} cy={y(m[line.key])} r={hover === i ? 4.5 : 3} className="year-chart__dot" pointerEvents="none" />
                         ))}
                     </svg>
@@ -148,7 +157,7 @@ export default function YearChart({ months, year, series = BOOKKEEPING, title })
                         {bars.map((b) => (
                             <div key={b.key} className="year-chart__tip-row"><span className={`year-chart__key year-chart__key--${b.tone}`}>{b.label}</span>{format.full(hovered[b.key] ?? 0)}</div>
                         ))}
-                        <div className="year-chart__tip-row year-chart__tip-row--line"><span className="year-chart__key year-chart__key--line">{line.label}</span>{format.full(hovered[line.key])}</div>
+                        {line && <div className="year-chart__tip-row year-chart__tip-row--line"><span className="year-chart__key year-chart__key--line">{line.label}</span>{format.full(hovered[line.key])}</div>}
                     </div>
                 )}
             </div>

@@ -50,16 +50,19 @@ class Transaction extends Model
         // hosting billed back to clients.
         $operating = ExpensesByMonth::operatingTotals($year);
 
+        // What was sent to clients (Invoice::invoicedByMonth), beside what came in.
+        $invoiced = Invoice::invoicedByMonth($year);
+
         $lastMonth = $year < now()->year ? 12 : ($year === now()->year ? now()->month : 0);
 
-        return collect(range(1, 12))->map(function ($m) use ($income, $expenses, $operating, $lastMonth) {
+        return collect(range(1, 12))->map(function ($m) use ($income, $expenses, $operating, $invoiced, $lastMonth) {
             if ($m > $lastMonth) {
-                return ['month' => $m, 'income' => null, 'expenses' => null, 'operating' => null, 'net' => null];
+                return ['month' => $m, 'invoiced' => null, 'income' => null, 'expenses' => null, 'operating' => null, 'net' => null];
             }
             $in = round($income->get($m, 0), 2);
             $out = round($expenses->get($m, 0), 2);
 
-            return ['month' => $m, 'income' => $in, 'expenses' => $out, 'operating' => round(($operating[$m] ?? 0) / 100, 2), 'net' => round($in - $out, 2)];
+            return ['month' => $m, 'invoiced' => $invoiced[$m] ?? 0.0, 'income' => $in, 'expenses' => $out, 'operating' => round(($operating[$m] ?? 0) / 100, 2), 'net' => round($in - $out, 2)];
         })->all();
     }
 

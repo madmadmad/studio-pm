@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Services\InvoiceList;
 use App\Services\InvoicePdfRenderer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -28,6 +29,9 @@ class InvoicePageController extends Controller
             'hasEarlier' => $page['hasEarlier'],
             'later' => $page['later'],
             'metrics' => fn () => InvoiceList::metrics(),
+            // The chart: what was sent to clients each month this year
+            // (Invoice::invoicedByMonth), months still to come empty.
+            'invoicedYear' => fn () => $this->invoicedYear(),
             // Whether there are any at all, for "No invoices yet".
             'hasInvoices' => fn () => Invoice::exists(),
             // default_payment_terms has to be selected explicitly -- it
@@ -54,5 +58,19 @@ class InvoicePageController extends Controller
         $pdf = InvoicePdfRenderer::render($invoice);
 
         return $pdf->download("invoice-{$invoice->invoice_number}.pdf");
+    }
+
+    private function invoicedYear(): array
+    {
+        $now = Carbon::now('America/New_York');
+        $invoiced = Invoice::invoicedByMonth($now->year);
+
+        return [
+            'year' => $now->year,
+            'months' => collect(range(1, 12))->map(fn (int $m) => [
+                'month' => $m,
+                'invoiced' => $m > $now->month ? null : ($invoiced[$m] ?? 0.0),
+            ])->all(),
+        ];
     }
 }

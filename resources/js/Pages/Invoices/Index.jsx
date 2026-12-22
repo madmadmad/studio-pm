@@ -25,6 +25,7 @@ import { useListMotion } from '../../lib/listMotion';
 import TabToolbar from '../../Components/TabToolbar';
 import LoadMore from '../../Components/LoadMore';
 import MonthDivider from '../../Components/MonthDivider';
+import YearChart, { INVOICED_SERIES } from '../../Components/YearChart';
 import { useReadOnly } from '../../lib/permissions';
 
 // The list's filter pills, by the status each row's badge shows: drafts
@@ -104,7 +105,7 @@ function emptyDraft() {
     };
 }
 
-export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarlier, later = 0, metrics, hasInvoices, companies }) {
+export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarlier, later = 0, metrics, invoicedYear, hasInvoices, companies }) {
     const [invoices, setInvoices] = useState(invoicesProp);
     const [showForm, setShowForm] = useState(false);
     const [draft, setDraft] = useState(emptyDraft());
@@ -356,6 +357,9 @@ export default function InvoicesIndex({ invoices: invoicesProp, filters, hasEarl
                     tone={metrics.overdue.count > 0 ? 'primary' : null}
                 />
             </div>
+
+            {/* What was sent to clients each month this year (before sales tax). */}
+            {invoicedYear && <YearChart title={`Invoiced, ${invoicedYear.year} so far`} months={invoicedYear.months} year={invoicedYear.year} series={INVOICED_SERIES} />}
 
             {showForm && (
                 <div className="card card--padded page-section invoice-form">

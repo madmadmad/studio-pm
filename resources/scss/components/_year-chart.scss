@@ -56,6 +56,12 @@
             background-color: var(--color-primary);
         }
 
+        // Invoiced, beside income: the brand color, lighter.
+        &--primary-soft::before {
+            background-color: var(--color-primary);
+            opacity: .45;
+        }
+
         &--muted::before {
             background-color: var(--color-chart-muted);
         }
@@ -130,6 +136,11 @@
 
     &__bar--primary {
         fill: var(--color-primary);
+    }
+
+    &__bar--primary-soft {
+        fill: var(--color-primary);
+        opacity: .45;
     }
 
     &__bar--muted {

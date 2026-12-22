@@ -6,12 +6,12 @@ use App\Casts\UtcDateTime;
 use App\Enums\PaymentTerms;
 use App\Jobs\SendPaymentReceiptJob;
 use App\Services\PushAlerts;
+use App\Support\StripeStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Support\StripeStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -278,6 +278,28 @@ class Invoice extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class);
+    }
+
+    // What was invoiced each month of `$year`: every invoice by the month
+    // it was sent (the firm's, Eastern), paid since or not -- what was
+    // billed then, as opposed to income, what came in. Before sales tax, so
+    // it compares with income. Drafts aren't sent, so aren't counted.
+    // Month number => amount.
+    public static function invoicedByMonth(int $year): array
+    {
+        $zone = 'America/New_York';
+        $from = Carbon::create($year, 1, 1, 0, 0, 0, $zone)->utc();
+        $to = $from->copy()->setTimezone($zone)->addYear()->utc();
+
+        return static::whereIn('status', ['sent', 'paid'])
+            ->whereNotNull('sent_at')
+            ->where('sent_at', '>=', $from->format('Y-m-d H:i:s'))
+            ->where('sent_at', '<', $to->format('Y-m-d H:i:s'))
+            ->with('items')
+            ->get(['id', 'sent_at'])
+            ->groupBy(fn (Invoice $invoice) => $invoice->sent_at->copy()->setTimezone($zone)->month)
+            ->map(fn ($month) => round($month->sum(fn (Invoice $invoice) => $invoice->subtotal()), 2))
+            ->all();
     }
 
     public function subtotal(): float
